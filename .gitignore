@@ -1,0 +1,22 @@
+# Environments
+pipeline-env/
+venv/
+__pycache__/
+*.pyc
+
+# Model weights (re-downloadable, too large for git)
+*.gguf
+*.bin
+models/
+
+# Media (lives in Syncthing, not git)
+*.mp4
+*.mov
+*.wav
+*.mp3
+projects/
+
+# Secrets — never commit these
+.env
+*.key
+credentials.json
