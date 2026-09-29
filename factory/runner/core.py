@@ -1,0 +1,145 @@
+"""Runs one job piece by piece, under the lock, with health gates (Rev 5 §4).
+
+- Before every piece: wait until free memory and temperature allow it.
+- During the run: a background heat monitor; if the HP stays at or above
+  PAUSE_TEMP_C for PAUSE_AFTER_S, the job pauses at the next save point.
+- After every piece: progress is saved, so a restart skips finished pieces.
+"""
+import logging
+import threading
+import time
+import traceback
+
+from .. import config
+from . import health, state
+from .lock import FactoryLock, LockBusy
+
+
+class Job:
+    """Base class. Subclasses set `kind` and implement pieces() and run_piece()."""
+    kind = "light"
+    name = "job"
+
+    def __init__(self, run_id, info):
+        self.run_id = run_id
+        self.info = info
+
+    def pieces(self) -> list[str]:
+        raise NotImplementedError
+
+    def run_piece(self, piece: str, log: logging.Logger) -> None:
+        raise NotImplementedError
+
+
+class HeatMonitor(threading.Thread):
+    def __init__(self, log):
+        super().__init__(daemon=True)
+        self.log = log
+        self.too_hot = threading.Event()
+        self._halt = threading.Event()
+        self._hot_since = None
+
+    def run(self):
+        while not self._halt.is_set():
+            t = health.cpu_temp_c()
+            now = time.monotonic()
+            if t is not None and t >= config.PAUSE_TEMP_C:
+                if self._hot_since is None:
+                    self._hot_since = now
+                elif now - self._hot_since >= config.PAUSE_AFTER_S and not self.too_hot.is_set():
+                    self.log.warning("HP at %.0f °C for %ds — will pause at next save point", t, config.PAUSE_AFTER_S)
+                    self.too_hot.set()
+            else:
+                self._hot_since = None
+            self._halt.wait(config.TEMP_SAMPLE_S)
+
+    def reset(self):
+        self._hot_since = None
+        self.too_hot.clear()
+
+    def stop(self):
+        self._halt.set()
+
+
+def _wait_until_healthy(job, log, label):
+    """Block until memory and temperature allow the next piece. Returns once healthy."""
+    need = config.MIN_FREE_GB.get(job.kind, config.MIN_FREE_GB["light"])
+    announced = None
+    while True:
+        free = health.free_memory_gb()
+        temp = health.cpu_temp_c()
+        reasons = []
+        if free < need:
+            reasons.append(f"only {free:.1f} GB memory free; this step needs {need:.0f} GB")
+        if temp is not None and temp >= config.START_MAX_TEMP_C:
+            reasons.append(f"HP at {temp:.0f} °C; steps start below {config.START_MAX_TEMP_C:.0f} °C")
+        if not reasons:
+            if temp is None and not getattr(job, "_warned_temp", False):
+                log.warning("Temperature unreadable — continuing without the heat check")
+                job._warned_temp = True
+            return
+        msg = f"Waiting before {label}: " + "; ".join(reasons)
+        if msg != announced:
+            log.info(msg)
+            state.set_status(job.run_id, "waiting", msg)
+            announced = msg
+        time.sleep(config.WAIT_POLL_S)
+
+
+def _logger(run_id):
+    config.LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    log = logging.getLogger(f"factory.{run_id}")
+    log.setLevel(logging.INFO)
+    if not log.handlers:
+        h = logging.FileHandler(config.LOGS_DIR / f"{run_id}.log")
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%d %H:%M:%S"))
+        log.addHandler(h)
+    return log
+
+
+def run_job(job: Job) -> int:
+    log = _logger(job.run_id)
+    lock = FactoryLock()
+    try:
+        lock.acquire()
+    except LockBusy:
+        msg = "Another run is already in progress; this one was not started."
+        log.error(msg)
+        state.set_status(job.run_id, "stopped", msg)
+        return 3
+
+    monitor = HeatMonitor(log)
+    monitor.start()
+    try:
+        pieces = job.pieces()
+        done = set(state.done_pieces(job.run_id))
+        total = len(pieces)
+        log.info("Run %s started: %s (%d pieces, %d already done)", job.run_id, job.name, total, len(done))
+        for i, piece in enumerate(pieces, 1):
+            label = f"{job.name} {i}/{total} ({piece})"
+            if piece in done:
+                log.info("Skipping %s — already done", label)
+                continue
+            if monitor.too_hot.is_set():
+                msg = f"Paused for heat before {label}; resumes below {config.START_MAX_TEMP_C:.0f} °C"
+                log.info(msg)
+                state.set_status(job.run_id, "paused", msg)
+                monitor.reset()
+            _wait_until_healthy(job, log, label)
+            monitor.reset()   # the gate already enforced the heat rule for this piece
+            state.set_status(job.run_id, "running", f"Working on {label}", done=len(state.done_pieces(job.run_id)), total=total)
+            log.info("Start %s", label)
+            job.run_piece(piece, log)
+            state.mark_done(job.run_id, piece)
+            log.info("Done %s", label)
+        msg = f"{job.name} finished ({total} pieces)"
+        state.set_status(job.run_id, "done", msg, done=total, total=total)
+        log.info(msg)
+        return 0
+    except Exception as e:
+        log.error("Stopped: %s\n%s", e, traceback.format_exc())
+        state.set_status(job.run_id, "stopped", f"Stopped with an error: {e}. Details in the run log.")
+        return 1
+    finally:
+        monitor.stop()
+        lock.release()

@@ -1,0 +1,57 @@
+#!/bin/zsh
+# Content Factory — Mac command. Everything heavy runs on the HP (Rev 5 §2).
+#   factory start <channel> <file.docx | test>
+#   factory status
+set -u
+HP_BIN='~/repos/Content-Factory/bin/factory-hp'
+WATCH_INTERVAL=${FACTORY_WATCH_INTERVAL:-180}   # seconds between status checks
+SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15 hp)
+
+notify() {   # notify <subtitle> <message>
+  local sub=${1//\"/\'} msg=${2//\"/\'}
+  osascript -e "display notification \"$msg\" with title \"Factory\" subtitle \"$sub\" sound name \"Glass\"" >/dev/null 2>&1
+}
+
+watch_run() {   # runs in the background; exits once the run needs attention
+  local run_id=$1 fails=0 line st msg
+  while true; do
+    sleep "$WATCH_INTERVAL"
+    if line=$("${SSH[@]}" "$HP_BIN status --short $run_id" 2>/dev/null); then
+      fails=0
+      st=${line%%|*}; msg=${line#*|}
+      case $st in
+        done)      notify "Run finished" "$msg"; return ;;
+        stopped)   notify "Run stopped" "$msg"; return ;;
+        needs_you) notify "Factory needs you" "$msg"; return ;;
+      esac
+    else
+      (( fails++ ))
+      if (( fails >= 3 )); then
+        notify "Can't reach the HP" "Status checks failed 3 times. Run: factory status"
+        return
+      fi
+    fi
+  done
+}
+
+case ${1:-} in
+  start)
+    if (( $# != 3 )); then echo "Usage: factory start <channel> <file.docx | test>"; exit 1; fi
+    out=$("${SSH[@]}" "$HP_BIN start ${(q)2} ${(q)3}"); rc=$?
+    print -r -- "$out"
+    (( rc == 0 )) || exit $rc
+    run_id=${out##*RUN_ID=}; run_id=${run_id%%[[:space:]]*}
+    nohup "$0" _watch "$run_id" >/dev/null 2>&1 &!
+    echo "Watching $run_id — you'll get a notification when it finishes or needs you."
+    ;;
+  status)
+    "${SSH[@]}" "$HP_BIN status"
+    ;;
+  _watch)
+    watch_run "$2"
+    ;;
+  *)
+    echo "Usage: factory start <channel> <file.docx | test>  |  factory status"
+    exit 1
+    ;;
+esac

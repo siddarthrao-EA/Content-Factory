@@ -1,0 +1,115 @@
+"""HP-side command line. Called by bin/factory-hp (and, over SSH, by the Mac's `factory`).
+
+  factory-hp start <channel> <file.docx | test>   hand a run to the background, return at once
+  factory-hp status [--short] [run_id]            what's happening (short = "state|message")
+  factory-hp resume <run_id>                      restart a stopped run; finished pieces are skipped
+"""
+import subprocess
+import sys
+from datetime import datetime
+
+from . import config
+from .jobs import JOBS
+from .runner import state
+from .runner.core import run_job
+from .runner.lock import is_busy
+
+BUILT_CHANNELS = {"test"}   # grows as phases are built (Phase 1 adds datadomine)
+
+
+def _spawn(run_id):
+    """Start the run in its own background process so SSH returns immediately."""
+    config.LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    out = open(config.LOGS_DIR / f"{run_id}.stdout", "a")
+    subprocess.Popen(
+        [sys.executable, "-m", "factory.cli", "_run", run_id],
+        stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+        start_new_session=True,
+    )
+
+
+def cmd_start(channel, source):
+    if channel not in BUILT_CHANNELS:
+        print(f"Channel '{channel}' isn't built yet. Available now: {', '.join(sorted(BUILT_CHANNELS))}.")
+        return 2
+    if is_busy():
+        cur = state.get_status() or {}
+        print(f"Not started: another run is in progress ({cur.get('run_id', 'unknown')}: {cur.get('message', '')}).")
+        return 3
+    run_id = datetime.now().strftime("%Y%m%d-%H%M%S") + f"-{channel}"
+    job_name = "test" if channel == "test" else channel
+    state.save_job_info(run_id, {"channel": channel, "source": source, "job": job_name})
+    state.set_status(run_id, "waiting", "Queued on the HP")
+    _spawn(run_id)
+    print(f"Started on the HP. RUN_ID={run_id}")
+    return 0
+
+
+def _detect_interrupted(st):
+    """A run that says it's active but no longer holds the lock was interrupted (crash, reboot)."""
+    if st["state"] in ("waiting", "running", "paused") and not is_busy():
+        age = (datetime.now() - datetime.fromisoformat(st["updated"])).total_seconds()
+        if age > 30:   # grace period: a just-started run may not hold the lock yet
+            st = {**st, "state": "stopped",
+                  "message": f"Interrupted while: {st['message']}. Resume with: factory-hp resume {st['run_id']}"}
+    return st
+
+
+def cmd_status(args):
+    short = "--short" in args
+    ids = [a for a in args if not a.startswith("--")]
+    st = state.get_status(ids[0] if ids else None)
+    if not st:
+        print("idle|Nothing has run yet" if short else "Nothing has run yet.")
+        return 0
+    st = _detect_interrupted(st)
+    if short:
+        print(f"{st['state']}|{st['message']}")
+        return 0
+    busy = "yes" if is_busy() else "no"
+    progress = f"  ({st['done']}/{st['total']} pieces)" if "total" in st else ""
+    print(f"Run:      {st['run_id']}\nState:    {st['state']}{progress}\nMessage:  {st['message']}\n"
+          f"Updated:  {st['updated']}\nLock held: {busy}")
+    return 0
+
+
+def cmd_resume(run_id):
+    info = state.load_job_info(run_id)
+    if not info:
+        print(f"No run called {run_id}.")
+        return 2
+    if is_busy():
+        print("Not resumed: another run is in progress.")
+        return 3
+    state.set_status(run_id, "waiting", "Resuming on the HP")
+    _spawn(run_id)
+    print(f"Resuming on the HP. RUN_ID={run_id}")
+    return 0
+
+
+def cmd_run(run_id):
+    info = state.load_job_info(run_id)
+    job = JOBS[info["job"]](run_id, info)
+    return run_job(job)
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        print(__doc__)
+        return 1
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "start" and len(rest) == 2:
+        return cmd_start(*rest)
+    if cmd == "status":
+        return cmd_status(rest)
+    if cmd == "resume" and len(rest) == 1:
+        return cmd_resume(rest[0])
+    if cmd == "_run" and len(rest) == 1:
+        return cmd_run(rest[0])
+    print(__doc__)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
