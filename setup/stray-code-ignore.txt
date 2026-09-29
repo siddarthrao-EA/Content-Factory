@@ -1,0 +1,8 @@
+# Code files the stray-code check skips: personal work, not factory code.
+# One path per line, relative to the home folder. Lines starting with # are notes.
+Documents/SR/sr_slash_sting.py
+Projects/Loadmesh/Loadmesh.html
+Documents/Blog/av_trust_collapse_chart.html
+Documents/blog ideas/the-assumption.html
+Documents/blog ideas/the-sparrow-parable.html
+Documents/model-wars-task-specific.html
