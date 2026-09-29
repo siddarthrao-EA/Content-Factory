@@ -5,7 +5,8 @@
 set -u
 HP_BIN='~/repos/Content-Factory/bin/factory-hp'
 WATCH_INTERVAL=${FACTORY_WATCH_INTERVAL:-180}   # seconds between status checks
-SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15 hp)
+SSH=(ssh -n -o BatchMode=yes -o ConnectTimeout=15 hp)   # -n: never read from the Terminal
+WATCH_LOG="$HOME/Library/Logs/factory-watch.log"
 
 notify() {   # notify <subtitle> <message>
   local sub=${1//\"/\'} msg=${2//\"/\'}
@@ -19,6 +20,7 @@ watch_run() {   # runs in the background; exits once the run needs attention
     if line=$("${SSH[@]}" "$HP_BIN status --short $run_id" 2>/dev/null); then
       fails=0
       st=${line%%|*}; msg=${line#*|}
+      print -r -- "$(date '+%F %T') $run_id: $st — $msg"
       case $st in
         done)      notify "Run finished" "$msg"; return ;;
         stopped)   notify "Run stopped" "$msg"; return ;;
@@ -26,6 +28,7 @@ watch_run() {   # runs in the background; exits once the run needs attention
       esac
     else
       (( fails++ ))
+      print -r -- "$(date '+%F %T') $run_id: HP unreachable (attempt $fails)"
       if (( fails >= 3 )); then
         notify "Can't reach the HP" "Status checks failed 3 times. Run: factory status"
         return
@@ -41,7 +44,9 @@ case ${1:-} in
     print -r -- "$out"
     (( rc == 0 )) || exit $rc
     run_id=${out##*RUN_ID=}; run_id=${run_id%%[[:space:]]*}
-    nohup "$0" _watch "$run_id" >/dev/null 2>&1 &!
+    mkdir -p "${WATCH_LOG:h}"
+    # No Terminal input, output to the watcher log, detached from this window.
+    nohup "$0" _watch "$run_id" </dev/null >>"$WATCH_LOG" 2>&1 &!
     echo "Watching $run_id — you'll get a notification when it finishes or needs you."
     ;;
   status)
