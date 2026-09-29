@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
-# Lists code files that live outside the repos (Rev 5 §11: every code file has one home).
-# Works on the HP and the Mac. Prints nothing if everything is where it belongs.
+# check-stray-code.sh — list code files that live outside any Git repo.
+# Skips hidden folders, installed dependencies and macOS Library,
+# because those are installed, not written by hand.
+set -u
 find "$HOME" \
-  \( -path "$HOME/repos" -o -path "$HOME/.*" -o -path "$HOME/Library" -o -path "$HOME/snap" \
-     -o -path "$HOME/factory/outbox" -o -path "$HOME/factory/media" -o -path "$HOME/Applications" \
-     -o -path "$HOME/google-cloud-sdk" \) -prune -o \
-  -type f \( -name '*.py' -o -name '*.sh' -o -name '*.js' -o -name '*.ts' -o -name '*.css' -o -name '*.html' \) \
-  -print 2>/dev/null
+  \( -type d \( -name '.*' -o -name node_modules -o -name site-packages \
+       -o -name venv -o -name '*-env' -o -name __pycache__ \
+       -o -name Library -o -name Applications \) -prune \) -o \
+  \( -type f \( -name '*.py' -o -name '*.sh' -o -name '*.js' -o -name '*.ts' \
+       -o -name '*.jsx' -o -name '*.tsx' -o -name '*.html' -o -name '*.css' \) -print \) \
+  2>/dev/null |
+while IFS= read -r f; do
+  git -C "$(dirname "$f")" rev-parse --is-inside-work-tree >/dev/null 2>&1 || echo "$f"
+done
