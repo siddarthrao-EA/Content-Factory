@@ -1,6 +1,8 @@
-# Content Factory — Decision Record (Locked)
+# Content Factory — Decision Record (Locked, Rev 3)
 
-**Date locked:** 2026-09-25
+**Rev 1 locked:** 2026-09-25 (design decisions)
+**Rev 2 locked:** 2026-09-25 (adds §3.3–3.4 connectivity and Mac, §16 GitHub accounts and repositories, §17 shared folder; updates §8, §12, §14, §15)
+**Rev 3 locked:** 2026-09-25 (§6 console/command center in full; §18–§23 Stages 2–6, template menu, production format; §24 blog/social/sites; updates §3, §11, §14, §15)
 **Purpose:** Single source of truth for everything decided in the design session that followed the three first-draft handoff files (`content-engine-handoff.md`, `the-drafting-room.html`, `surface-data-odyssey-handoff.md`). Where this file and those drafts disagree, **this file wins** (see §15, Superseded).
 **How to use:** Items under "Decided" are settled unless Siddarth reopens them. Items in §14 are open — help resolve them, never assume answers.
 
@@ -41,8 +43,8 @@
 | | Mac | HP | Surface |
 |---|---|---|---|
 | Role | Creative seat + command point | "Thinker" for DD + SR; hosts the console | Dedicated to Data Odyssey (as much load as it can take) |
-| Does | Writes articles (Pages / Google Docs → `.docx`), records narration, final edit in **DaVinci Resolve (Mac only)**, reviews/approves via browser | Intake, all DD + SR stages, console + job list, GitHub inbox polling, shared folder | All DO stages incl. script writing (E4B), rendering |
-| Model | — | `gemma4:26b` | `gemma4:e4b` |
+| Does | Writes articles (Pages / Google Docs → `.docx`), records narration, final edit in **DaVinci Resolve (Mac only)**, reviews/approves via browser; holds clones of all four repos | Intake, all DD + SR stages, console + job list, GitHub inbox polling, shared folder | All DO stages incl. script writing (E4B), rendering |
+| Model | Gemma 4 installed (variant TBD) — optional on-demand helper only, not part of the overnight flow | `gemma4:26b` | `gemma4:e4b` |
 | Helps others | — | Takes DO jobs **ad hoc, only when Siddarth asks** (manual override in console) | Does not take HP work |
 
 **Concurrency rule:** each machine runs **one heavy job at a time**; the HP and Surface **may work at the same time** on separate jobs. When a model is running on a machine, all other heavy jobs on that machine (renders etc.) wait.
@@ -85,8 +87,20 @@
       IdentitiesOnly yes
   ```
   Test: `ssh surface hostname` → `raakshus-Surface`, no prompt.
-- The GitHub key `~/.ssh/id_ed25519` keeps its passphrase and is not used for machine-to-machine automation.
-- **One shared folder only:** HP `~/data-odyssey-shared` (Samba share `data-odyssey`) mounted on the Surface at `/mnt/hp-odyssey`. It works both ways; no second share on the Surface.
+- The HP's old personal key `~/.ssh/id_ed25519` keeps its passphrase; it is no longer used for GitHub on the HP (see §16).
+- The Surface also has an SSH alias `hp` → `192.168.0.151`, user `siddarth`.
+- **Shared folder:** one three-way Samba share, `factory`, hosted on the HP — see §17.
+- **DHCP reservations (done):** TP-Link router at `192.168.0.1` (admin page `http://192.168.0.1/webpages/login.html`; menu **Address Reservation**; MACs must be entered dashed and uppercase). HP `B0-68-E6-15-53-47` (Wi-Fi `wlo1`) → `192.168.0.151`; Surface `70-BC-10-7C-E8-F8` (Wi-Fi `wlp2s0`) → `192.168.0.206`. Both genuine hardware MACs (not randomised). All devices are Wi-Fi only (no LAN cables).
+
+### 3.4 Mac — current state (verified)
+
+- macOS 15.7.1 · Apple Silicon (arm64) · user `raakshus.` · home `/Users/raakshus.` · shell **zsh** (not bash: an unmatched wildcard aborts the whole command line)
+- Homebrew at `/opt/homebrew`; Git 2.54.0 and GitHub CLI (`gh`) installed via Homebrew.
+- **Folders:** `~/Projects` = personal/portfolio work (`raosiddharthp`, HTTPS remotes); `~/repos` = factory work (`siddarthrao-EA`, SSH via `github-ea`).
+- `gh` is logged in to **both** accounts; `raosiddharthp` is the active one. Use `gh auth switch --user <name>` if a factory `gh` command is ever needed, then switch back.
+- `DSDontWriteNetworkStores` set, so the Mac doesn't write `.DS_Store` files to network shares.
+- `factory` share mounted at `/Volumes/factory` (see §17).
+- **Mac → HP and Surface SSH (password-free, verified):** key `~/.ssh/id_homelab` (passphrase, in Keychain). Aliases in `~/.ssh/config`: `hp` → `raakshus.local`, user `siddarth`; `surface` → `raakshus-surface.local`, user `raakshus`; both `IdentityFile ~/.ssh/id_homelab`, `IdentitiesOnly yes`. The catch-all block is now `Host * !github-ea !hp !surface`. Usage: `ssh hp`, `ssh surface`.
 
 ---
 
@@ -129,8 +143,32 @@
 - **Routing:** Siddarth picks the channel (never auto-detected — hard context boundary); channel decides the machine (DD, SR → HP; DO → Surface), with a manual "send to HP instead" override.
 - **Workers pull, the console doesn't push:** each machine asks the console's job list for its own jobs and starts only when its own safety checks (temperature, free RAM) allow.
 - **Approvals from the phone are allowed.** **Publishing requires a deliberate second confirmation** on any device. Every approval is logged in the episode's `metadata.yaml` with time and device.
-- **Travel (the ~1% case): a private GitHub "inbox" repo.** Upload `.docx` to `inbox/<channel>/`; the HP polls it every few minutes with a token scoped to that repo only; the morning report is written back to the repo as text. Inbox files are treated as data, never executed. Review/approval waits until home.
-- **Rejected:** Tailscale, port forwarding, SSH exposed to the internet, a public console, GitHub Actions self-hosted runners.
+- **Travel (the ~1% case): a private GitHub "inbox" repo** (under `siddarthrao-EA`; not yet created). Upload `.docx` to `inbox/<channel>/`; the HP polls it every few minutes with a token scoped to that repo only; the morning report is written back to the repo as text. Inbox files are treated as data, never executed. Review/approval waits until home.
+- **Rejected:** Tailscale, port forwarding, SSH exposed to the internet, a public console, GitHub Actions self-hosted runners, and hosting the console under `raosiddharth.com/factory` (would expose a console that can kill jobs and publish; mixes personal site with the factory; the site's certificate can't be reused).
+
+### 6.1 Command center (the console, designed in full)
+
+- **Everything in the browser**, served by the HP; nothing installed on the Mac.
+- **Technology:** FastAPI + HTMX (lightweight Python server + plain HTML pages that update without full reloads).
+- **Security:** HTTPS on home Wi-Fi with a local certificate from `mkcert` (free), trusted once on the Mac and the phone. **One password**, remembered **30 days** on trusted devices, with "log out everywhere".
+- **Sections:**
+  | Section | Purpose |
+  |---|---|
+  | Home | Machine status, what each is doing, 7-video bank progress per channel, everything waiting for Siddarth |
+  | Submit | `.docx` + channel + optional notes → instant intake receipt |
+  | Episodes | Every episode per channel with its stage; per-episode files, history, flags |
+  | Review | Morning queue: script, shots, rough-cut preview, chart options, shopping list, data requests, spin-offs; publish with second confirmation |
+  | Machines | Live temperature, RAM, load, loaded model, disk for HP and Surface; queue controls; recent logs |
+  | Admin | Repo sync status and "pull latest" per machine; service status (Ollama, Samba); preset buttons |
+- **Workers:** a small worker program on each Ubuntu machine pulls its own jobs and reports health to the console every ~30 s. The console cannot see the Mac's repo clones (no worker there).
+- **Stop controls (three levels):** pause queue (current job finishes) · stop current job at its next safe checkpoint · **hard kill** (asks for confirmation, explains what is lost — at most the clip in progress; retries a killed model call — and logs time, machine, job).
+- **Admin access:** preset buttons in the console for everyday actions; **no terminal in the browser**; troubleshooting via the Mac's Terminal (`ssh hp` / `ssh surface`).
+- **Alerts ("Factory needs you"):**
+  - Alarm badge with a count on every page; browser tab title becomes `(n) Factory needs you`.
+  - **Two levels:** *Needs you now* (escalation after 2 failures, overheating, a killed job) = alarm sound + spoken callout "Hey, factory needs you" (browser speech, or later a clip in the cloned voice); *Ready when you are* (morning report, chart options) = gentle chime.
+  - A "click to enable alerts" note until the page has been clicked once (browsers block sound until then).
+  - **Desktop notifications** when the console tab is in the background (Mac; phones are restrictive).
+  - Alerts only sound while a console tab is open → keep it pinned on the Mac; unacknowledged alerts persist.
 
 ---
 
@@ -173,7 +211,7 @@
 - **Runs instantly on the HP, no model**, even for Data Odyssey (the Surface receives a clean package).
 - **Steps:** validate file (real `.docx`, readable, not a duplicate) → **pandoc** conversion keeping headings, links, emphasis, **footnotes**; extract every image with caption and position → create episode folder (original `.docx` stored untouched) → create `metadata.yaml` (ID, channel, machine, stage, approval log) → queue job → show **intake receipt**.
 - **Intake receipt:** word count, headings found, footnote count, image thumbnails with sizes (low-res flagged) — errors caught at submit time.
-- **Episode naming:** automatic internal ID (e.g. `do-2026-09-23-nightingale`); public YouTube titles are generated separately as styled options to pick from.
+- **Episode naming:** episodes are numbered in **production order** (`ep01` = first made), numbers are **never reused** (an abandoned episode's number is retired). Folder: `episodes/ep01-<short-title>/` in the channel repo. Internal ID = channel prefix + number: `dd-ep03`, `sr-ep02`, `do-ep01`. Publish date lives in `metadata.yaml`; public YouTube titles carry no number and are generated separately as styled options to pick from.
 - **Caption rule:** the closest paragraph *after* an image starting with "Figure"/"Fig." + number; fallback: the paragraph before. In-text references ("as Figure 3 shows") are linked to the image. Captions are labels, not narration. (Confirm on a real article at build time.)
 
 ---
@@ -210,7 +248,9 @@
 |---|---|---|---|
 | Seed article length | 5,000+ words | ~2,500 words | ~2,500 words |
 | Video length | 9–12 min | 9–11 min | 9–11 min |
-| Narration pace | — (to set) | — (to set) | ~130 wpm (deliberate) → ~1,200–1,430 words |
+| Narration pace | ~140 wpm (measured, forensic) | ~150 wpm (conversational) | ~130 wpm (deliberate) |
+| Script word budget | ~1,260–1,680 | ~1,350–1,650 | ~1,170–1,430 |
+| Spin-offs | YouTube + blog + LinkedIn + X | YouTube + blog + LinkedIn + X | **YouTube only** (no website, no socials) |
 | Spelling | British | British | American |
 | Person | Fully impersonal (no "I", no "you") | "I" only in the promise; body impersonal | Fully impersonal (no "I", "you", "we") |
 | Technique reference | Johnny Harris (structure, on-screen evidence) | Search Party / Vox Atlas (layered builds) | PolyMatter |
@@ -237,8 +277,8 @@ One short file per channel in `profiles/`, used by every text stage (script, tit
 
 | File | Status | Destination |
 |---|---|---|
-| `ep01-the-chart-that-shamed-the-british-army.v2.md` | DO reference example: impersonal, ~1,241 words (~9.5 min at 130 wpm), American spelling, change log, `[VERIFY]` and `[SPONSOR BRIEF]` flags retained | `profiles/data-odyssey/examples/` |
-| This decision record | Locked | repo root or `docs/` |
+| `ep01-the-chart-that-shamed-the-british-army.v2.md` | DO reference example: impersonal, ~1,241 words (~9.5 min at 130 wpm), American spelling, change log, `[VERIFY]` and `[SPONSOR BRIEF]` flags retained | `DataOdyssey/profile/examples/` (committed and pushed) |
+| This decision record | Locked, Rev 2 | `Content-Factory/docs/` (Rev 1 committed; Rev 2 replaces it) |
 
 ---
 
@@ -246,7 +286,7 @@ One short file per channel in `profiles/`, used by every text stage (script, tit
 
 - **Tool:** Chatterbox (MIT licence — commercial use allowed), installed on the Surface.
 - **Test:** Clip A `ref_voice.wav` (~25 s reference, Data Odyssey delivery) + Clip B `test_real.wav` (~60 s test paragraph read by Siddarth). Chatterbox reads the Clip B paragraph in the cloned voice; compare by ear (likeness, pronunciation of Scutari/typhus/dysentery, pacing); measure Surface time and peak RAM.
-- **Handover:** Mac → Finder → `smb://raakshus.local/data-odyssey` → `voice-test/` (Mac access to this share is untested).
+- **Handover:** Mac → `/Volumes/factory/inbox/voice-test/` (the `factory` share; the Surface sees it at `/mnt/factory/inbox/voice-test/`).
 - **If it passes:** it becomes the stand-in voice; possibly the final voice for Data Odyssey.
 - Check YouTube's official altered/synthetic-content disclosure guidance before the first upload using a cloned voice.
 
@@ -255,15 +295,15 @@ One short file per channel in `profiles/`, used by every text stage (script, tit
 ## 14. Open items (do not assume answers)
 
 **Next topics (Siddarth's order):**
-1. **Command center on the Mac** — how Siddarth drives everything from the Mac (next topic).
-2. Channel-wise episode lists and their associated Word documents.
-3. Stage 2 onward — script mechanics (passes, checks, morning view), then stages 3–15.
+1. **Stages 7–9** — visual specs, render, automatic QA (designed together; next).
+2. Stages 10–15 — assemble, thumbnails, morning review screens, real narration, finalize pass, finish & publish.
+3. Channel-wise episode lists and their associated Word documents.
+4. Build: Ep01's six templates first (see §21).
 
 **Content / profiles**
 - Minor edits to all three voice profiles → then lock as v1.0.
 - Data Odyssey writing samples.
 - Sponsor placement for DataDomine and Siddarth Rao (DO answered by Ep01).
-- Narration pace for DataDomine and Siddarth Rao.
 - Ep01 seed article (undecided); clear Ep01 `[VERIFY]` items.
 - Knight Capital Field Note — facts to check against primary sources: EU AI Act penalty articles/percentages (draft-vs-final regulation), Article 47 vs the ten-year documentation duty, Getco acquisition timeline, staged deployment dates, "80 positions in 154 stocks", and the two unsourced AI-pattern statistics.
 
@@ -276,10 +316,26 @@ One short file per channel in `profiles/`, used by every text stage (script, tit
 - Where episode media lives long-term (HP / Surface / shared folder); Syncthing's role.
 - Console build specifics (framework, auth on home Wi-Fi, preview pipeline).
 - Music library setup and mood tags.
-- Repo structure: one `Content-Factory` repo for all three channels (proposed, since both machines run the same code) vs the separate `data-odyssey` repo from the Surface handoff — **confirm**.
 - HP↔Surface model lease lock — likely superseded by console routing (whole jobs go to the HP on request) — **confirm**.
 - Tidy-up: remove the old GitHub key from the Surface's `authorized_keys`.
-- Carried over from the first drafts: Version Control Agent, Syncthing configuration, Playfair Display install, thumbnail template, analytics dashboard, DaVinci Resolve project resolution/frame rate (now on the Mac).
+- Carried over from the first drafts: Version Control Agent (now also enforces the 10 MB-per-file rule before every commit), Syncthing (role now doubtful — the `factory` share may replace it), Playfair Display install, thumbnail template, analytics dashboard. (Resolve project format now decided: 1080p30, §23.)
+
+**Added in Rev 2**
+- Retire the old shares `shared-inbox` and `data-odyssey` after moving anything worth keeping; remove the Surface's old `/mnt/hp-odyssey` line from `/etc/fstab`.
+- Mac: add `/Volumes/factory` to Login Items (if not yet done).
+- Mac Gemma 4: which variant, and whether the console may ever send it work.
+- Part A parser (`parse_docx.py`) was never saved on any machine — rebuild on pandoc (was already planned).
+- Surface's old `~/data-odyssey` repo (benchmark scripts, placeholder theme): fold useful parts in when templates/theme are built, then archive or delete.
+- GitHub account `raakshus`: unknown/forgotten account; its GitHub CLI token was removed from the HP but may still be valid server-side. **Parked, low risk** — revisit only if `raakshus` ever appears as a collaborator on a factory or personal repo.
+- Tidy-ups: Mac Git leftovers (`core.gitproxy`, `core.compression=0`, 1 GB `http.postbuffer`); redundant personal key `~/.ssh/id_ed25519_github` on the Mac; the HP's old GitHub key in the Surface's `authorized_keys`; Samba server installed but unused on the Surface.
+- Surface: reboot pending for updates (needs the disk passphrase at the keyboard); 3 firmware updates available — do in a deliberate maintenance session.
+- Check whether `gh` is logged in on the Surface (`gh auth status`).
+
+**Added in Rev 3**
+- Collect **one example article page per website** (datadomine.com, raosiddharth.com) as templates for ready-to-upload blog pages.
+- Router **model name** for the record (TP-Link; model not yet noted).
+- Verify at build time (do not assume): LinkedIn **company-page** posting via API (likely needs approval → fallback is prepared post + one-click copy); X API free-tier limits and multi-account posting; Google Cloud architecture icon usage terms; Kokoro licence and CPU speed; forced-aligner choice (WhisperX was the first-draft pick).
+- Audio sample rate 48 kHz recorded as the default (no objection raised) — confirm when narration recording is set up.
 
 ---
 
@@ -300,3 +356,173 @@ One short file per channel in `profiles/`, used by every text stage (script, tit
 | Mac does word-level alignment and storyboard tagging (Surface doc) | Alignment runs on the Ubuntu machines; storyboard is generated and reviewed in the console |
 | DO Ep01 draft at 18 min | Data Odyssey target 9–11 min |
 | "Sequential-only" across the whole system | One heavy job at a time **per machine**; HP and Surface run concurrently |
+| Repo `raosiddharthp/Content-Factory`; separate `data-odyssey` repo on the Surface | Four private repos under `siddarthrao-EA` (§16) |
+| Local repo at `~/content-engine` | `~/repos/Content-Factory` on every machine |
+| Shares `shared-inbox` (Mac↔HP) and `data-odyssey` (HP↔Surface) | One three-way share `factory` (§17) |
+| Date-based internal episode ID | `dd-ep03` / `sr-ep02` / `do-ep01`, production-order numbering |
+| HP IP hard-coded without reservation | DHCP reservations on the router (§3.3) |
+| "Chat interface" + separate project view (first draft) | One browser command center (§6.1) |
+| Pipeline pass structure unspecified | Stages 2–6 designed (§18–§22) |
+
+---
+
+## 16. GitHub accounts and repositories (Decided, verified)
+
+### 16.1 Accounts
+
+| Account | Email on commits | Used for | Where |
+|---|---|---|---|
+| **`siddarthrao-EA`** | `siddarth.rao@datadomine.com` (name `Siddarth Rao`) | Everything Content Factory — all three channels | HP (only account), Surface, Mac (`~/repos`) |
+| **`raosiddharthp`** | `info@raosiddharth.com` (name `Siddharth Rao Potukuchi`) | Personal/portfolio projects | Mac only (`~/Projects`) |
+| `raakshus` | unknown | Nothing — forgotten account, parked (§14) | — |
+
+### 16.2 Keys (all `ed25519`, file `~/.ssh/id_factory`, registered on `siddarthrao-EA` as Authentication keys)
+
+| Machine | Title on GitHub | Passphrase | Why |
+|---|---|---|---|
+| HP | `HP` | none | Unattended overnight commits, pushes, inbox polling |
+| Surface | `Surface` | none | Same |
+| Mac | `Mac` | yes (stored in Keychain) | Interactive use only |
+
+A passphrase-less key is acceptable on the Ubuntu machines **because the account is dedicated** — at worst it reaches this project's repos, never personal ones.
+
+### 16.3 SSH / Git configuration
+
+- **HP and Surface** `~/.ssh/config`: `Host github.com` → `IdentityFile ~/.ssh/id_factory`, `IdentitiesOnly yes`. Global Git identity = factory. HP's `gh` CLI logged out.
+- **Mac** `~/.ssh/config` (order matters):
+  ```
+  Host github-ea
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_factory
+    IdentitiesOnly yes
+    AddKeysToAgent yes
+    UseKeychain yes
+
+  Host * !github-ea
+    AddKeysToAgent yes
+    UseKeychain yes
+    IdentityFile ~/.ssh/id_ed25519
+  ```
+  The `!github-ea` exclusion is essential: without it SSH offered the already-unlocked personal key first and GitHub logged the factory alias in as `raosiddharthp`.
+- **Mac identity switching is automatic by folder:** `~/.gitconfig-factory` holds the factory name/email; global config has `includeIf.gitdir:~/repos/.path = ~/.gitconfig-factory`. Personal settings stay the global default.
+- **Factory remotes on the Mac** use `git@github-ea:siddarthrao-EA/<repo>.git`; on the HP/Surface `git@github.com:siddarthrao-EA/<repo>.git`.
+- Checks: `ssh -T git@github-ea` → `Hi siddarthrao-EA!`; `ssh -T git@github.com` (Mac) → `Hi raosiddharthp!`; `ssh -G github-ea | grep -i ^identityfile` → only `id_factory`.
+
+### 16.4 Repositories (all private, under `siddarthrao-EA`, branch `main`)
+
+| Repo | Role | HP | Surface | Mac |
+|---|---|---|---|---|
+| `Content-Factory` | The engine: `pipeline/`, `console/`, shared `templates/`, `setup/`, `docs/` | ✓ | ✓ | ✓ |
+| `DataDomine` | Channel repo | ✓ | — | ✓ |
+| `SiddarthRao` | Channel repo | ✓ | — | ✓ |
+| `DataOdyssey` | Channel repo | ✓ (for ad hoc help) | ✓ | ✓ |
+
+- **Same path on every machine:** `~/repos/<Repo>`. Repos never live in the `factory` share (two machines working on one Git folder over the network can corrupt it); each machine has its own clone and GitHub keeps them in sync.
+- **Names are exact** — channel repos are joined words with no hyphens; only the engine has a hyphen.
+- **No licence file** (removed): all rights reserved by default.
+- **Channel repo layout:**
+  ```
+  <Channel>/
+    profile/            voice profile + examples/ (e.g. DataOdyssey/profile/examples/ep01…v2.md)
+    theme/              the channel's look, enforced in code
+    templates/          channel-only visual templates
+    episodes/
+      ep01-<short-title>/
+        source/           original .docx + converted text
+        ingest.json · script.md · storyboard.yaml · specs/ · scenes/
+        metadata.yaml · credits.yaml · captions.srt · media.yaml
+  ```
+- **Profiles and themes live in the channel repos**; the engine stays channel-neutral.
+- **What goes in Git:** the episode "recipe" (text, code, specs) plus **images up to 10 MB each** (`.png`, `.jpg`, `.webp`, `.svg`). **Never:** video, audio, TIFF scans, Manim's `media/` render folder, or any file over 10 MB — those live on the `factory` share and are listed in `media.yaml`. `.gitignore` in each channel repo already excludes video/audio/TIFF/`media/`/secrets; the 10 MB check will be enforced by the Version Control Agent before every commit.
+
+---
+
+## 17. Shared folder — `factory` (Decided, verified three-way)
+
+- **Hub on the HP** (always on, does most of the work, reads the files from its own disk). Rejected: Syncthing (a copy on every machine; costly on the Surface's 128 GB, sync lag, conflicting copies).
+- HP folder `~/factory`, Samba share `factory`:
+  ```
+  [factory]
+     path = /home/siddarth/factory
+     read only = no
+     valid users = siddarth
+     create mask = 0664
+     directory mask = 0775
+     veto files = /._*/.DS_Store/
+     delete veto files = yes
+  ```
+  One Samba login (`siddarth`) for all machines, so every file ends up owned by one user. Backup of the previous config: `/etc/samba/smb.conf.bak-<date>`.
+- **Surface:** `/mnt/factory`, `/etc/fstab` line (on-demand mount, never blocks boot):
+  `//192.168.0.151/factory /mnt/factory cifs credentials=/home/raakshus/.smbcreds,uid=raakshus,gid=raakshus,iocharset=utf8,x-systemd.automount,_netdev 0 0` (backup: `/etc/fstab.bak-<date>`).
+- **Mac:** Finder → ⌘K → `smb://raakshus.local/factory` (fallback `smb://192.168.0.151/factory`), user `siddarth`, Samba password saved in Keychain; mounted at `/Volumes/factory`; reconnect via Login Items.
+- **Starter layout** (final layout decided with media storage): `inbox/` (Siddarth's drops), `handoff/` (machine-to-machine work), `outbox/` (deliverables to the Mac).
+- Verified: `hello-from-surface` and `hello-from-mac` both visible in `handoff/`.
+- Old shares `shared-inbox` and `data-odyssey` still exist → retire after migration (§14).
+
+---
+
+## 18. Stage 2 — Script (Designed)
+
+- **Several small, checkable passes, not one big prompt** (vital for E4B on the Surface):
+  1. **Plan:** hook (**3 genuinely different hook options** for Siddarth to pick), thesis line, sections/acts, which claims and cases go where, sponsor slot, **word budget per section**.
+  2. **Draft section by section:** the model sees only the profile, the plan, the facts assigned to that section, and the end of the previous section → fact-lock by construction.
+  3. **Automatic checks (plain Python):** fact-lock (numbers, dates, names vs Ingest); voice rules (banned phrases, person rules per channel, British/American spelling, sentence rhythm); length (words → minutes at the channel pace); anonymisation (Siddarth Rao); structure (hook, promise within ~45 s, sponsor slot, required beats). Failures → targeted rewrite of that section with a plain-English reason; 2 retries, then flag.
+  4. **Editor pass:** a separate editor prompt reviews the full draft against the profile's techniques and proposes specific edits; a revise pass applies them.
+  5. **Output:** `script.md` (sections, timings, inline flags) + `script_report.json` (check results; the Ingest fact behind every factual sentence).
+- **Morning:** flagged sentences highlighted, timing bar per section, sources linked, approve per section or all. **Siddarth edits the text directly.**
+- **Learning from edits (the delta):** every approved edit is saved as before/after with channel, section type and date → classified overnight (cut, wording/tone, structure, factual fix, emphasis) with a one-line plain-English lesson → used as (a) retrieved examples next time, (b) a **proposed profile rule after 3 repeats** of the same kind of edit — takes effect only when Siddarth accepts, (c) approved scripts gradually replacing profile samples. Factual edits require a source or "own analysis". Hook choices are recorded as preferences. The console tracks **% of each script changed** per section/episode/channel — it should fall across the 7-video bank.
+
+## 19. Stage 3 — Spin-offs and YouTube metadata (Designed)
+
+- **Derived from the approved script**, never the raw article: drafted on night 1, **regenerated after script approval**, timing-based items (chapters) finalized after the finalize pass.
+- **All channels:** YouTube title options (3–5, reference-style techniques, no numbers, ≤100 chars, aim ~60); description (hook lines, link back, chapters, sources, auto-credits, sponsor + link, Siddarth Rao's "facts checked on" date, anonymised-case note); chapters (first at 0:00, ≥3, each ≥10 s); tags; sponsor-fit notes + draft bridge line.
+- **DataDomine and Siddarth Rao only:** shorter blog rewrite (see §24); LinkedIn post (per-channel page, ~3,000 chars); X thread of **3–5 posts** (each ≤280 chars; first stands alone; last carries the link).
+- Same rules everywhere: fact-lock, channel voice/spelling, banned phrases, anonymisation; edits feed the learning loop.
+- **Publish checklist** adds: YouTube "includes paid promotion" for sponsored videos; altered/synthetic-content disclosure if a cloned voice is ever used in a final video.
+
+## 20. Stage 4 — Stand-in voice (Designed)
+
+- **Voice:** **Kokoro** (free, CPU-friendly, no cloning) as the fallback; **Chatterbox cloned voice** if the clone test passes.
+- **Steps:** spoken-text cleanup (numbers, symbols, acronyms → spoken form; written text untouched for captions) → generate **sentence by sentence**, joined with silences for `[Beat]` / `[Long beat]`, speed tuned to the channel pace → **round-trip check** (speech recognition compares what was said with the script; mismatches regenerated, 2 retries then flag) → **forced alignment** for word-level timings (same tool later aligns the real narration).
+- **Outputs:** `standin.wav`, `timings.json` (per word and sentence), per-sentence clips, check report; sentence IDs let the finalize pass swap in real narration sentence by sentence.
+- **Runs on the channel's machine** as a heavy job (never alongside a model or render).
+- **No learning pronunciation list:** pronunciation is fixed only in the real recording (revisit if the clone becomes Data Odyssey's final voice).
+
+## 21. Stage 5 — Storyboard and template menu (Designed)
+
+- **The model picks from a fixed template menu and describes content only; it never improvises code or style.** If nothing fits → flag **"template needed"** + placeholder; new templates are authored on the HP and reviewed once.
+- **Passes:** group sentences into beats → assign a visual type from the menu + content description → automatic checks → outputs.
+- **Checks:** coverage and readability — **min 2 s on screen; max 6 s without change (DataDomine, Data Odyssey); up to ~15 s for Siddarth Rao layered builds if a layer is added at least every sentence**; variety (no template several times in a row); feasibility (template exists; data/assets available or requested); channel rules (DO data-as-hero; DD provenance labels; SR generic unbranded imagery for anonymised cases); chart beats marked for 3-option previews.
+- **Outputs:** `storyboard.yaml` (beats, timings, template, content), data request list, asset shopping list, re-draw jobs for article diagrams.
+- **Morning:** reviewed rendered (placeholders where pending); change template via dropdown or edit description; edits feed the learning loop.
+- **Template rules:** every template is **time-parametric** (accepts a duration, stretches, holds the last frame); **shared templates live in the engine**, skinned by each channel's theme; channel templates live in channel repos.
+
+**Approved starting menu**
+
+- **Shared (20):** `kinetic_text`, `thesis_card`, `big_number`, `bar_chart`, `bar_race`, `line_reveal` (incl. shaded gap), `proportional_area`, `comparison`, `table_build`, `timeline`, `process_flow`, `map_focus` (public-domain map data), `document_highlight`, `photo_frame`, `callout`, `source_card`, `chapter_card`, `sponsor_card`, `end_screen`, `placeholder_card`.
+- **DataDomine (4):** `framework_grid`, `role_triptych`, `cost_accumulator`, `brand_intro_outro` (existing `datadomine_intro_outro_v3.py`).
+- **Siddarth Rao (5):** `layered_architecture` (Google Cloud icons — terms to verify), `cause_chain`, `cost_gap`, `anonymised_label`, `code_panel`.
+- **Data Odyssey (6):** `polar_area`, `dot_map`, `flow_map`, `historic_line_pie`, `table_to_chart`, `polaroid_frame`.
+- **Build order:** Ep01's six first — `polar_area`, `proportional_area`, `line_reveal` (shaded gap), `photo_frame`/`polaroid_frame`, `placeholder_card`, `end_screen` — so one episode renders end to end; the rest as episodes need them.
+- **Siddarth Rao screen recordings** of the Google Cloud console are an asset type (recorded by Siddarth on the Mac with ⌘⇧5; the shopping list specifies screens, clicks, length, script lines).
+
+## 22. Stage 6 — Data and assets (Designed)
+
+**6a Data:** data request list per chart beat (what it shows, columns + units, range, granularity, example rows, script lines, suggested typical sources — never numbers) → Siddarth uploads CSV/Excel with **source, licence, date retrieved** (required) → checks: shape, plausibility, and the **script-to-data consistency check** (every number the narration states must match the dataset) → cleaning only as a **proposed before/after preview Siddarth approves**, every change logged → stored as CSV in the episode folder (Excel converted, original kept).
+
+**6b Assets:** shopping list entry (ID e.g. `ARCH-03`, type, what, why, placement, duration, minimum quality — images ≥1920 px wide, footage 1080p30 — search terms, suggested free sources, rights notes) → delivery by **dropping files in `factory/inbox/<episode>/` or uploading via the console**, named by ID for automatic matching, with source link, licence, credit line → checks: resolution, aspect, footage length/frame rate, auto-conversion to 1080p30; images ≤10 MB into Git, larger to the share + `media.yaml` → **licence gate: no licence information = no final render** (placeholder stays) → article photos registered at intake, licence confirmed once.
+
+**Morning:** both lists as checklists with progress; missing items hold back only their own beats.
+
+## 23. Production format (Decided)
+
+- **Video:** 1920×1080 at **30 fps** — every template, render, screen recording, and the Resolve projects on the Mac.
+- **Audio:** **48 kHz** (stand-in, narration recordings, music).
+
+## 24. Blog, social accounts and websites (Decided)
+
+- **Blog (DataDomine, Siddarth Rao):** a shorter rewrite, **~800–1,200 words**, derived from the approved script + article, published on the channel's own site with a **canonical link to the original article**. Prepared by the console as a **ready-to-upload page matching the site's article layout** (one example page per site to be supplied), placed in `factory/outbox/`.
+- **Websites:** datadomine.com and raosiddharth.com are hosted on **Hostinger** (`hcdn`). **Publishing is manual for now** (Siddarth uploads). raosiddharth.com has no repo (edited on Hostinger). `DD-website` (a DataDomine working folder incl. the site's `Website/` folder, brand material, pitch deck) **stays in the personal account** for now; revisit if publishing is automated.
+- **Social:** separate LinkedIn page and X account **per channel** for DataDomine and Siddarth Rao (all exist). Automated posting where free; **LinkedIn page fallback = console prepares the post + one-click copy**. Per-account tokens, posting scope only.
+- **Data Odyssey:** YouTube only — no website, no socials; descriptions link to sources/datasets.
