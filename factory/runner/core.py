@@ -126,15 +126,18 @@ def run_job(job: Job) -> int:
     monitor = HeatMonitor(log)
     monitor.start()
     try:
-        pieces = job.pieces()
         done = set(state.done_pieces(job.run_id))
-        total = len(pieces)
-        log.info("Run %s started: %s (%d pieces, %d already done)", job.run_id, job.name, total, len(done))
-        for i, piece in enumerate(pieces, 1):
-            label = f"{job.name} {i}/{total} ({piece})"
-            if piece in done:
-                log.info("Skipping %s — already done", label)
-                continue
+        log.info("Run %s started: %s (%d pieces already done)", job.run_id, job.name, len(done))
+        while True:
+            # Re-read the list every time: later stages add pieces once earlier ones
+            # have revealed the article's shape (e.g. one Ingest piece per section).
+            pieces = job.pieces()
+            todo = [p for p in pieces if p not in done]
+            if not todo:
+                break
+            piece = todo[0]
+            total = len(pieces)
+            label = f"{job.name} {pieces.index(piece) + 1}/{total} ({piece})"
             if monitor.too_hot.is_set():
                 msg = f"Paused for heat before {label}; resumes below {config.START_MAX_TEMP_C:.0f} °C"
                 log.info(msg)
@@ -142,11 +145,13 @@ def run_job(job: Job) -> int:
                 monitor.reset()
             _wait_until_healthy(job, log, label, job.kind_for(piece))
             monitor.reset()   # the gate already enforced the heat rule for this piece
-            state.set_status(job.run_id, "running", f"Working on {label}", done=len(state.done_pieces(job.run_id)), total=total)
+            state.set_status(job.run_id, "running", f"Working on {label}", done=len(done), total=total)
             log.info("Start %s", label)
             job.run_piece(piece, log)
             state.mark_done(job.run_id, piece)
+            done.add(piece)
             log.info("Done %s", label)
+        total = len(done)
         msg = job.summary() or f"{job.name} finished ({total} pieces)"
         state.set_status(job.run_id, "done", msg, done=total, total=total)
         log.info(msg)

@@ -1,0 +1,19 @@
+Work only on the section titled: "$title" (from that heading up to the next heading).
+
+List every claim in that section, in order. Each claim is one of:
+- fact: one checkable statement about the world — a number, a date, a named event, an attribution (who said, wrote or did what), a quotation, or another verifiable statement. One fact per item: split a sentence that holds several facts into several items.
+- analysis: the author's own argument, interpretation or conclusion.
+A fact never contains a cause-and-effect explanation. If a sentence says X caused Y, the measurable parts are facts and the causal link is analysis.
+
+For each claim:
+- id: "c1", "c2", ... in order.
+- type: "fact" or "analysis".
+- fact_kind: for facts, one of number, date, named_event, attribution, quotation, other. For analysis: "none".
+- statement: the claim in one short, plain sentence.
+- quote: the exact passage from this section that contains the claim, copied word for word — the shortest continuous passage that fully contains it.
+- uses: for analysis, the ids of the facts it relies on: ids from this answer (c1, c2, ...) or ids of facts already found in earlier sections (listed below). For facts: [].
+
+Leave out the heading itself, figure captions and the source list.
+
+Facts already found in earlier sections:
+$known_facts

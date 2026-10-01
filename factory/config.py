@@ -33,7 +33,8 @@ MIN_FREE_GB = {
     "light": 2.0,
     "render": 6.0,
     "voice": 8.0,
-    "model": 22.0,
+    "model": 22.0,          # loading the model from scratch
+    "model-loaded": 2.0,    # the model is already in memory (later pieces of the same batch)
 }
 
 WAIT_POLL_S = 15             # how often a waiting job re-checks health
@@ -45,3 +46,11 @@ GIT_MAX_FILE_MB = 10
 NUM_CTX = 16384
 TOKENS_PER_WORD_ESTIMATE = 1.45   # measured on the pilot: ~6,300 tokens / 4,502 words
 TOKEN_WARN = 12000                # leaves room in NUM_CTX for instructions and answers
+
+# Ollama (Rev 5 §5): the only text model, called locally on the HP.
+OLLAMA_URL = os.environ.get("FACTORY_OLLAMA_URL", "http://localhost:11434")
+MODEL = "gemma4:26b"
+MODEL_OPTIONS = {"num_ctx": NUM_CTX, "num_gpu": 0, "temperature": 0.2}
+BATCH_KEEP_ALIVE = "30m"          # stay loaded between pieces of one batch; unloaded at the end
+MODEL_TIMEOUT_S = 3600            # a cold read of a long article can take ~15 min plus writing
+MODEL_RETRIES = 2                 # then flag and continue (Rev 3 rule)

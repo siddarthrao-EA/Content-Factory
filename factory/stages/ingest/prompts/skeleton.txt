@@ -1,0 +1,7 @@
+Describe the article's structure.
+
+- thesis: the article's central argument in one sentence, in your own words.
+- sections: one entry for EACH title below, in this exact order, with the title copied exactly. purpose: one line on what the section does in the argument.
+$section_titles
+- cases: every real-world case or example used as evidence (a company, an event, an incident).
+  name: a short name. tag: "real" (a named, real case), "real-anonymised" (real but the organisation is not named), or "illustrative" (hypothetical). section: the title of the section where it appears, copied exactly from the list above.
