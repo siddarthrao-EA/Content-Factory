@@ -2,3 +2,6 @@
 from .test_job import TestJob
 
 JOBS = {"test": TestJob}
+
+from .datadomine import DataDomineJob  # Phase 1
+JOBS["datadomine"] = DataDomineJob

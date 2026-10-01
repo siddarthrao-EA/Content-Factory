@@ -15,8 +15,17 @@ from . import health, state
 from .lock import FactoryLock, LockBusy
 
 
+class StopRun(Exception):
+    """A deliberate stop with a plain-English reason (e.g. a duplicate article)."""
+
+
 class Job:
-    """Base class. Subclasses set `kind` and implement pieces() and run_piece()."""
+    """Base class. Subclasses set `kind` and implement pieces() and run_piece().
+
+    kind_for(piece) lets a job use different memory rules per piece
+    (e.g. "light" for Intake, "model" for Ingest). summary() may return the
+    final status message.
+    """
     kind = "light"
     name = "job"
 
@@ -29,6 +38,12 @@ class Job:
 
     def run_piece(self, piece: str, log: logging.Logger) -> None:
         raise NotImplementedError
+
+    def kind_for(self, piece: str) -> str:
+        return self.kind
+
+    def summary(self) -> str | None:
+        return None
 
 
 class HeatMonitor(threading.Thread):
@@ -61,9 +76,9 @@ class HeatMonitor(threading.Thread):
         self._halt.set()
 
 
-def _wait_until_healthy(job, log, label):
+def _wait_until_healthy(job, log, label, kind):
     """Block until memory and temperature allow the next piece. Returns once healthy."""
-    need = config.MIN_FREE_GB.get(job.kind, config.MIN_FREE_GB["light"])
+    need = config.MIN_FREE_GB.get(kind, config.MIN_FREE_GB["light"])
     announced = None
     while True:
         free = health.free_memory_gb()
@@ -125,17 +140,21 @@ def run_job(job: Job) -> int:
                 log.info(msg)
                 state.set_status(job.run_id, "paused", msg)
                 monitor.reset()
-            _wait_until_healthy(job, log, label)
+            _wait_until_healthy(job, log, label, job.kind_for(piece))
             monitor.reset()   # the gate already enforced the heat rule for this piece
             state.set_status(job.run_id, "running", f"Working on {label}", done=len(state.done_pieces(job.run_id)), total=total)
             log.info("Start %s", label)
             job.run_piece(piece, log)
             state.mark_done(job.run_id, piece)
             log.info("Done %s", label)
-        msg = f"{job.name} finished ({total} pieces)"
+        msg = job.summary() or f"{job.name} finished ({total} pieces)"
         state.set_status(job.run_id, "done", msg, done=total, total=total)
         log.info(msg)
         return 0
+    except StopRun as e:
+        log.error("Stopped: %s", e)
+        state.set_status(job.run_id, "stopped", str(e))
+        return 1
     except Exception as e:
         log.error("Stopped: %s\n%s", e, traceback.format_exc())
         state.set_status(job.run_id, "stopped", f"Stopped with an error: {e}. Details in the run log.")

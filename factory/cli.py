@@ -1,6 +1,9 @@
 """HP-side command line. Called by bin/factory-hp (and, over SSH, by the Mac's `factory`).
 
-  factory-hp start <channel> <file.docx | test>   hand a run to the background, return at once
+  factory-hp start <channel> <file.docx | test> [--replace]
+                                                  hand a run to the background, return at once
+                                                  (--replace: redo Intake into the existing episode
+                                                  for this file name, keeping its number)
   factory-hp status [--short] [run_id]            what's happening (short = "state|message")
   factory-hp resume <run_id>                      restart a stopped run; finished pieces are skipped
 """
@@ -14,7 +17,7 @@ from .runner import state
 from .runner.core import run_job
 from .runner.lock import is_busy
 
-BUILT_CHANNELS = {"test"}   # grows as phases are built (Phase 1 adds datadomine)
+BUILT_CHANNELS = {"test", "datadomine"}   # grows as channels are built
 
 
 def _spawn(run_id):
@@ -28,17 +31,27 @@ def _spawn(run_id):
     )
 
 
-def cmd_start(channel, source):
+def cmd_start(channel, source, flags):
     if channel not in BUILT_CHANNELS:
         print(f"Channel '{channel}' isn't built yet. Available now: {', '.join(sorted(BUILT_CHANNELS))}.")
         return 2
+    unknown = [f for f in flags if f != "--replace"]
+    if unknown:
+        print(f"Unknown option: {' '.join(unknown)}. The only option is --replace.")
+        return 2
+    if channel != "test":
+        path = config.INBOX_DIR / channel / source
+        if not path.is_file():
+            print(f"Not started: can't find '{source}' in factory/inbox/{channel}/.")
+            return 2
     if is_busy():
         cur = state.get_status() or {}
         print(f"Not started: another run is in progress ({cur.get('run_id', 'unknown')}: {cur.get('message', '')}).")
         return 3
     run_id = datetime.now().strftime("%Y%m%d-%H%M%S") + f"-{channel}"
     job_name = "test" if channel == "test" else channel
-    state.save_job_info(run_id, {"channel": channel, "source": source, "job": job_name})
+    state.save_job_info(run_id, {"channel": channel, "source": source, "job": job_name,
+                                 "replace": "--replace" in flags})
     state.set_status(run_id, "waiting", "Queued on the HP")
     _spawn(run_id)
     print(f"Started on the HP. RUN_ID={run_id}")
@@ -99,8 +112,8 @@ def main(argv=None):
         print(__doc__)
         return 1
     cmd, rest = argv[0], argv[1:]
-    if cmd == "start" and len(rest) == 2:
-        return cmd_start(*rest)
+    if cmd == "start" and len(rest) >= 2:
+        return cmd_start(rest[0], rest[1], rest[2:])
     if cmd == "status":
         return cmd_status(rest)
     if cmd == "resume" and len(rest) == 1:

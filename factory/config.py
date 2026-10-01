@@ -4,6 +4,7 @@ from pathlib import Path
 
 HOME = Path.home()
 FACTORY_HOME = Path(os.environ.get("FACTORY_HOME", HOME / "factory"))
+REPOS_DIR = Path(os.environ.get("FACTORY_REPOS", HOME / "repos"))
 
 STATE_DIR = FACTORY_HOME / "state"
 RUNS_DIR = STATE_DIR / "runs"
@@ -11,6 +12,13 @@ LOCK_FILE = STATE_DIR / "factory.lock"
 CURRENT_FILE = STATE_DIR / "current.json"
 SIMULATE_FILE = STATE_DIR / "simulate.json"   # test-only: fake temperature / memory
 LOGS_DIR = FACTORY_HOME / "logs"
+INBOX_DIR = FACTORY_HOME / "inbox"            # Siddarth's drops — never moved or deleted by the system
+MEDIA_DIR = FACTORY_HOME / "media"            # working media (never in Git)
+
+# Channel repos (Rev 5 §11). Each holds channel.yaml, profile, theme and episodes/.
+CHANNEL_REPOS = {
+    "datadomine": REPOS_DIR / "DataDomine",
+}
 
 # Heat rules
 START_MAX_TEMP_C = 80.0      # don't start a piece at or above this
@@ -29,3 +37,11 @@ MIN_FREE_GB = {
 }
 
 WAIT_POLL_S = 15             # how often a waiting job re-checks health
+
+# Git (Rev 5 §11): only the recipe and images up to 10 MB each.
+GIT_MAX_FILE_MB = 10
+
+# Model context (Rev 5 §5). Intake estimates tokens; Ingest gets the exact count free.
+NUM_CTX = 16384
+TOKENS_PER_WORD_ESTIMATE = 1.45   # measured on the pilot: ~6,300 tokens / 4,502 words
+TOKEN_WARN = 12000                # leaves room in NUM_CTX for instructions and answers

@@ -8,7 +8,11 @@ version = "0.1.0"
 description = "Content Factory v1 pipeline (runs on the HP)"
 requires-python = ">=3.12"
 # Dependencies are added phase by phase, pinned to exact versions.
-dependencies = []
+dependencies = [
+    "Pillow==11.3.0",     # Phase 1 Intake: image sizes
+    "PyYAML==6.0.2",      # Phase 1: metadata.yaml, channel.yaml
+    "requests==2.32.5",   # Phase 1 Ingest onward: Ollama HTTP API
+]
 
 [tool.setuptools.packages.find]
 include = ["factory*"]

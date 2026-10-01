@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Content Factory — Mac command. Everything heavy runs on the HP (Rev 5 §2).
-#   factory start <channel> <file.docx | test>
+#   factory start <channel> <file.docx | test> [--replace]
 #   factory status
 set -u
 HP_BIN='~/repos/Content-Factory/bin/factory-hp'
@@ -39,8 +39,10 @@ watch_run() {   # runs in the background; exits once the run needs attention
 
 case ${1:-} in
   start)
-    if (( $# != 3 )); then echo "Usage: factory start <channel> <file.docx | test>"; exit 1; fi
-    out=$("${SSH[@]}" "$HP_BIN start ${(q)2} ${(q)3}"); rc=$?
+    if (( $# < 3 || $# > 4 )); then echo "Usage: factory start <channel> <file.docx | test> [--replace]"; exit 1; fi
+    extra=""
+    (( $# == 4 )) && extra=" ${(q)4}"
+    out=$("${SSH[@]}" "$HP_BIN start ${(q)2} ${(q)3}$extra"); rc=$?
     print -r -- "$out"
     (( rc == 0 )) || exit $rc
     run_id=${out##*RUN_ID=}; run_id=${run_id%%[[:space:]]*}
@@ -56,7 +58,7 @@ case ${1:-} in
     watch_run "$2"
     ;;
   *)
-    echo "Usage: factory start <channel> <file.docx | test>  |  factory status"
+    echo "Usage: factory start <channel> <file.docx | test> [--replace]  |  factory status"
     exit 1
     ;;
 esac
