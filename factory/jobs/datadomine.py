@@ -1,7 +1,9 @@
-"""DataDomine channel job (Rev 5). Phase 1: Intake, then Ingest."""
+"""DataDomine channel job (Rev 5). Phase 1: Intake, Ingest, Script."""
 from ..runner.core import Job
-from ..stages import ingest, intake
+from ..stages import ingest, intake, script
 from ..stages.context import Context
+
+STAGES = {"ingest": ingest, "script": script}
 
 
 class DataDomineJob(Job):
@@ -10,19 +12,24 @@ class DataDomineJob(Job):
 
     def pieces(self):
         ctx = Context(self.run_id)
-        return [f"intake-{p}" for p in intake.PIECES] + [f"ingest-{p}" for p in ingest.pieces(ctx)]
+        order = ["intake", "ingest", "script"]
+        first = order.index(self.info.get("from") or "intake")   # --from=<stage> skips earlier stages
+        lists = {"intake": [f"intake-{p}" for p in intake.PIECES],
+                 "ingest": [f"ingest-{p}" for p in ingest.pieces(ctx)],
+                 "script": [f"script-{p}" for p in script.pieces(ctx)]}
+        return [p for stage in order[first:] for p in lists[stage]]
 
     def kind_for(self, piece):
         stage, step = piece.split("-", 1)
-        return ingest.kind_for(step) if stage == "ingest" else "light"
+        return STAGES[stage].kind_for(step) if stage in STAGES else "light"
 
     def run_piece(self, piece, log):
         ctx = Context(self.run_id)
         stage, step = piece.split("-", 1)
         if stage == "intake":
             intake.run_piece(step, self, ctx, log)
-        elif stage == "ingest":
-            ingest.run_piece(step, self, ctx, log)
+        else:
+            STAGES[stage].run_piece(step, self, ctx, log)
         ctx.save()
 
     def summary(self):

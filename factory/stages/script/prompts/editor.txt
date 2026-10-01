@@ -1,0 +1,12 @@
+You are the editor. Review the full draft script below against the voice profile, especially the Treatment section: who did what to whom, plain and concrete sentences, the business frame and the three roles, directing the eye without "I" or "you", each section opening the next question, one human detail per case, fairness before criticism, and the closing movement.
+
+Propose at most 12 specific edits, the ones that improve the script most. Each edit:
+- sentence: the sentence id (for example "S03-02").
+- action: "replace" or "delete".
+- text, facts, analysis, visual: the new sentence and its tags (for "delete", repeat the old ones).
+- reason: one line.
+
+Only use facts and analysis ids that the sentence's section already uses. Do not add new facts.
+
+The draft (id | section | text | facts | analysis):
+$draft

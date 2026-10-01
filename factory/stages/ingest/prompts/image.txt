@@ -6,7 +6,7 @@ Text just after the image: "$after"
 Describe the image itself:
 - kind: "diagram" (any drawn graphic that carries information: boxes, flows, charts, tables, timelines), "photo" (a photograph or portrait), or "decorative" (carries no information).
 - labels: every piece of text visible in the image, exactly as written, top to bottom, left to right. Include numbers and axis labels.
-- marks: every symbol or mark that carries meaning — ticks, crosses, arrows, icons, colour coding, highlights. For each: mark (what it is), where (which element it belongs to), meaning (what it indicates).
+- marks: every symbol or mark that carries meaning: ticks, crosses, arrows, icons, colour coding, highlights. For each: mark (what it is), where (which element it belongs to), meaning (what it indicates).
 - connections: only lines or arrows that are actually drawn between elements: from, to, and any label written on the line. If none are drawn, give [].
 - summary: one sentence on what the image shows.
 

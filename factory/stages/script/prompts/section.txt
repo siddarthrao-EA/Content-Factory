@@ -1,0 +1,27 @@
+Write section $n of the script.
+
+The whole plan, for orientation:
+- Thesis: $thesis
+- Promise: $promise
+- Opening hook: $hook
+- Sections: $outline
+
+This section:
+- Name: $name ($kind)
+- Purpose: $purpose
+- Length: about $words words.
+$special
+Facts you may use (id: statement):
+$facts
+
+Analysis you may use (id: statement):
+$analysis
+
+The previous section ended with:
+$previous
+
+Write the section as sentences, in order. For each sentence:
+- text: the sentence, ready to be read aloud.
+- facts and analysis: the ids of every fact and analysis item the sentence relies on. A sentence that states a number, a date or a name must list the fact it comes from.
+- beat: "hook", "promise", "role_question", "next_episode" or "none".
+- visual: kind ("evidence" if the screen proves the sentence, "tone" if it sets the mood) and see (one short line: what the viewer sees).

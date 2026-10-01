@@ -1,11 +1,11 @@
 Find every place where the article states a result that can be checked by arithmetic: differences between years or durations, percentages of an amount, sums, ratios, counts.
 
-relations — for each:
+relations: for each:
 - quote: the exact passage, copied word for word.
 - expression: the calculation using only numbers, + - * / and parentheses, e.g. "1848 - 1785" or "0.03 * 500000000".
 - stated: the number the article gives as the result (as a plain number), or null if it states none.
 
-doubts — statements that look inconsistent with another part of the article, possibly mis-attributed, or worth checking against a source. For each:
+doubts: statements that look inconsistent with another part of the article, possibly mis-attributed, or worth checking against a source. For each:
 - quote: the exact passage, copied word for word.
 - doubt: one sentence saying what to check.
 

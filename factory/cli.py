@@ -4,18 +4,28 @@
                                                   hand a run to the background, return at once
                                                   (--replace: redo Intake into the existing episode
                                                   for this file name, keeping its number)
+  factory-hp start <channel> <epNN> --from=<stage>
+                                                  rerun an existing episode from <stage> onward
+                                                  (ingest or script), reusing earlier stages' files
   factory-hp status [--short] [run_id]            what's happening (short = "state|message")
   factory-hp resume <run_id>                      restart a stopped run; finished pieces are skipped
 """
+import re
 import subprocess
 import sys
 from datetime import datetime
+
+import yaml
 
 from . import config
 from .jobs import JOBS
 from .runner import state
 from .runner.core import run_job
 from .runner.lock import is_busy
+from .stages.context import Context
+
+# The file each stage needs from the stage before it (for --from=<stage>).
+NEEDS = {"ingest": "intake.json", "script": "ingest.json"}
 
 BUILT_CHANNELS = {"test", "datadomine"}   # grows as channels are built
 
@@ -31,15 +41,37 @@ def _spawn(run_id):
     )
 
 
+def _episode_folder(channel, source):
+    root = config.CHANNEL_REPOS.get(channel)
+    m = re.fullmatch(r"ep(\d+)", source)
+    if not (root and m):
+        return None
+    hits = sorted((root / "episodes").glob(f"ep{int(m.group(1)):02d}-*"))
+    return hits[0] if hits else None
+
+
 def cmd_start(channel, source, flags):
     if channel not in BUILT_CHANNELS:
         print(f"Channel '{channel}' isn't built yet. Available now: {', '.join(sorted(BUILT_CHANNELS))}.")
         return 2
-    unknown = [f for f in flags if f != "--replace"]
+    start_from = next((f.split("=", 1)[1] for f in flags if f.startswith("--from=")), None)
+    unknown = [f for f in flags if f != "--replace" and not f.startswith("--from=")]
     if unknown:
-        print(f"Unknown option: {' '.join(unknown)}. The only option is --replace.")
+        print(f"Unknown option: {' '.join(unknown)}. Options: --replace, --from=<stage>.")
         return 2
-    if channel != "test":
+    episode = None
+    if start_from is not None:
+        if start_from not in NEEDS:
+            print(f"--from must be one of: {', '.join(NEEDS)}.")
+            return 2
+        episode = _episode_folder(channel, source)
+        if not episode:
+            print(f"Not started: no episode '{source}' in the {channel} repo (use the number, e.g. ep01).")
+            return 2
+        if not (episode / NEEDS[start_from]).is_file():
+            print(f"Not started: {episode.name} has no {NEEDS[start_from]} yet, so it can't start from {start_from}.")
+            return 2
+    elif channel != "test":
         path = config.INBOX_DIR / channel / source
         if not path.is_file():
             print(f"Not started: can't find '{source}' in factory/inbox/{channel}/.")
@@ -51,7 +83,12 @@ def cmd_start(channel, source, flags):
     run_id = datetime.now().strftime("%Y%m%d-%H%M%S") + f"-{channel}"
     job_name = "test" if channel == "test" else channel
     state.save_job_info(run_id, {"channel": channel, "source": source, "job": job_name,
-                                 "replace": "--replace" in flags})
+                                 "replace": "--replace" in flags, "from": start_from})
+    if episode:
+        ctx = Context(run_id)
+        ctx["episode_dir"] = str(episode)
+        ctx["episode_id"] = yaml.safe_load((episode / "metadata.yaml").read_text())["id"]
+        ctx.save()
     state.set_status(run_id, "waiting", "Queued on the HP")
     _spawn(run_id)
     print(f"Started on the HP. RUN_ID={run_id}")
