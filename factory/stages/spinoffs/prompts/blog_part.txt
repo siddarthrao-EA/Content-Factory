@@ -1,0 +1,24 @@
+Write part $n of the blog article.
+
+The whole plan, for orientation:
+- Title: $title
+- Deck: $deck
+- Sections: $outline
+
+This part:
+- $name
+- Purpose: $purpose
+- Length: about $words words.
+$special
+Facts you may use (id: statement):
+$facts
+
+Analysis you may use (id: statement):
+$analysis
+
+The previous part ended with:
+$previous
+
+Write the part as paragraphs, in order. For each paragraph:
+- text: the paragraph, plain prose with no headings, lists or formatting marks.
+- facts and analysis: the ids of every item the paragraph relies on. A paragraph that states a number, a date or a name must list the fact it comes from.

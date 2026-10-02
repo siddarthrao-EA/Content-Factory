@@ -1,9 +1,9 @@
-"""DataDomine channel job (Rev 5). Phase 1: Intake, Ingest, Script."""
+"""DataDomine channel job (Rev 5). Phase 1: Intake, Ingest, Script, Spin-offs."""
 from ..runner.core import Job
-from ..stages import ingest, intake, script
+from ..stages import ingest, intake, script, spinoffs
 from ..stages.context import Context
 
-STAGES = {"ingest": ingest, "script": script}
+STAGES = {"ingest": ingest, "script": script, "spinoffs": spinoffs}
 
 
 class DataDomineJob(Job):
@@ -12,11 +12,12 @@ class DataDomineJob(Job):
 
     def pieces(self):
         ctx = Context(self.run_id)
-        order = ["intake", "ingest", "script"]
+        order = ["intake", "ingest", "script", "spinoffs"]
         first = order.index(self.info.get("from") or "intake")   # --from=<stage> skips earlier stages
         lists = {"intake": [f"intake-{p}" for p in intake.PIECES],
                  "ingest": [f"ingest-{p}" for p in ingest.pieces(ctx)],
-                 "script": [f"script-{p}" for p in script.pieces(ctx)]}
+                 "script": [f"script-{p}" for p in script.pieces(ctx)],
+                 "spinoffs": [f"spinoffs-{p}" for p in spinoffs.pieces(ctx, self.info["channel"])]}
         return [p for stage in order[first:] for p in lists[stage]]
 
     def kind_for(self, piece):

@@ -1,0 +1,14 @@
+Write one post for X from the idea below. It is written from scratch for X, not shortened from anything.
+
+Readers: practitioners. One precise insight, complete in itself.
+
+- text: the post. At most $max_chars characters, counting spaces.
+- facts and analysis: the ids of every item the post relies on.
+
+The idea: $takeaway
+
+Facts you may use (id: statement):
+$facts
+
+Analysis you may use (id: statement):
+$analysis

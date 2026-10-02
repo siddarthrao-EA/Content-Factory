@@ -6,7 +6,7 @@
                                                   for this file name, keeping its number)
   factory-hp start <channel> <epNN> --from=<stage>
                                                   rerun an existing episode from <stage> onward
-                                                  (ingest or script), reusing earlier stages' files
+                                                  (ingest, script or spinoffs), reusing earlier stages' files
   factory-hp status [--short] [run_id]            what's happening (short = "state|message")
   factory-hp resume <run_id>                      restart a stopped run; finished pieces are skipped
 """
@@ -25,7 +25,7 @@ from .runner.lock import is_busy
 from .stages.context import Context
 
 # The file each stage needs from the stage before it (for --from=<stage>).
-NEEDS = {"ingest": "intake.json", "script": "ingest.json"}
+NEEDS = {"ingest": "intake.json", "script": "ingest.json", "spinoffs": "script.json"}
 
 BUILT_CHANNELS = {"test", "datadomine"}   # grows as channels are built
 

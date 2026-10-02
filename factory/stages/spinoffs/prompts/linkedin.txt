@@ -1,0 +1,16 @@
+Write one LinkedIn post from the idea below. It is written from scratch for LinkedIn.
+
+Readers: decision-makers. Frame the idea as a consequence and a decision.
+
+- opening: the takeaway, stated plainly in the first sentence. The post must already be complete if the reader stops there.
+- rest: the reasoning and evidence behind the takeaway, in short paragraphs separated by a blank line. End on the decision it leaves the reader with, not on a teaser.
+- Length: $words_min to $words_max words in total.
+- facts and analysis: the ids of every item the post relies on.
+
+The idea: $takeaway
+
+Facts you may use (id: statement):
+$facts
+
+Analysis you may use (id: statement):
+$analysis

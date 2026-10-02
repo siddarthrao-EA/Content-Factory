@@ -1,0 +1,20 @@
+Plan a short blog article of $words_min to $words_max words from the material below. It is a shorter rewrite of the full essay for the DataDomine website, speaking to "you", with no speaker.
+
+The page is built from fixed parts. Plan the content for each:
+- title: the headline. deck: one or two sentences under it that state what the article establishes.
+- sections: 3 to 5, in order. Each: heading (short, plain), purpose (one line), words (its budget), facts and analysis (the ids it may use). The first section is the opening and is shown without its heading.
+- stats: exactly 3 numbers for the stat row. Each: number (as it should appear, for example "95%" or "€35 million"), label (a short line saying what the number is), fact (the one fact id it comes from).
+- stats_after, finding_after, figure_after: the section number after which the stat row, the finding callout and the figure go.
+- finding: one sourced fact presented as a callout. text (one or two sentences stating the finding), source_label (the source's name and year, as the fact gives them), fact (its id).
+- action: the closing box, something the reader can use. header (one short line), words (its budget), facts and analysis (the ids it may use).
+- figure: label (a short line naming the diagram that belongs here) and describes (one line saying what it should show).
+
+Section budgets plus the action budget must total $words_min to $words_max words.
+
+Thesis of the article: $thesis
+
+Facts (id: statement):
+$facts
+
+Analysis, the author's own argument (id: statement [facts it uses]):
+$analysis
