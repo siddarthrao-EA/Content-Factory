@@ -1,0 +1,30 @@
+"""Stage 5: Storyboard (Rev 5 §9.3, §9.4). Runs from script.json, voice.json and the channel's template menu.
+
+menu -> beats-NN (one per narrated section) -> checks -> lists -> report -> save
+
+The model groups sentences into beats, picks a template from the fixed menu and describes its content.
+Python times every beat to the narration, places the cards and tags, checks the whole timeline, and
+writes the lists of what the visuals need. The stage never knows which tool renders a template.
+"""
+import re
+
+from ... import ollama
+from . import steps
+
+
+def pieces(ctx) -> list[str]:
+    secs = ctx.get("sb_sections") or []
+    return ["menu"] + [f"beats-{n:02d}" for n in secs] + ["checks", "lists", "report", "save"]
+
+
+def kind_for(step) -> str:
+    if re.match(r"^beats-\d+$", step):
+        return "model-loaded" if ollama.is_loaded() else "model"
+    return "light"
+
+
+def run_piece(step, job, ctx, log):
+    if step.startswith("beats-"):
+        steps.beats(job, ctx, log, int(step.split("-")[1]))
+    else:
+        getattr(steps, step)(job, ctx, log)
