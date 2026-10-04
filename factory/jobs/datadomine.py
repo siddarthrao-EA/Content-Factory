@@ -1,9 +1,9 @@
-"""DataDomine channel job (Rev 5). Phase 1: Intake, Ingest, Script, Spin-offs, Voice, Storyboard."""
+"""DataDomine channel job (Rev 5). Phase 1: Intake, Ingest, Script, Spin-offs, Voice, Storyboard, Visuals."""
 from ..runner.core import Job
-from ..stages import ingest, intake, script, spinoffs, storyboard, voice
+from ..stages import ingest, intake, script, spinoffs, storyboard, visuals, voice
 from ..stages.context import Context
 
-STAGES = {"ingest": ingest, "script": script, "spinoffs": spinoffs, "voice": voice, "storyboard": storyboard}
+STAGES = {"ingest": ingest, "script": script, "spinoffs": spinoffs, "voice": voice, "storyboard": storyboard, "visuals": visuals}
 
 
 class DataDomineJob(Job):
@@ -12,14 +12,15 @@ class DataDomineJob(Job):
 
     def pieces(self):
         ctx = Context(self.run_id)
-        order = ["intake", "ingest", "script", "spinoffs", "voice", "storyboard"]
+        order = ["intake", "ingest", "script", "spinoffs", "voice", "storyboard", "visuals"]
         first = order.index(self.info.get("from") or "intake")   # --from=<stage> skips earlier stages
         lists = {"intake": [f"intake-{p}" for p in intake.PIECES],
                  "ingest": [f"ingest-{p}" for p in ingest.pieces(ctx)],
                  "script": [f"script-{p}" for p in script.pieces(ctx)],
                  "spinoffs": [f"spinoffs-{p}" for p in spinoffs.pieces(ctx, self.info["channel"])],
                  "voice": [f"voice-{p}" for p in voice.pieces(ctx)],
-                 "storyboard": [f"storyboard-{p}" for p in storyboard.pieces(ctx)]}
+                 "storyboard": [f"storyboard-{p}" for p in storyboard.pieces(ctx)],
+                 "visuals": [f"visuals-{p}" for p in visuals.pieces(ctx)]}
         return [p for stage in order[first:] for p in lists[stage]]
 
     def kind_for(self, piece):
