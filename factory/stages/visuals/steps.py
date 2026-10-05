@@ -142,22 +142,24 @@ def render(job, ctx, log, beat):
     th, spec = ctx["vis_theme"], ctx["vis_jobs"][beat]
     folder = media(ch, ctx)
     out = folder / f"{beat}.mp4"
+    master = folder / "masters" / f"{beat}.mov"
+    master.parent.mkdir(exist_ok=True)
     stamp_file = folder / f"{beat}.json"
     frames_wanted = round(spec["seconds"] * th["video"]["fps"])
     core = {"template": spec["template"], "seconds": spec["seconds"], "data": spec["data"],
             "theme": {k: th[k] for k in ("colours", "fonts", "brand", "provenance_tag") if k in th}, "video": th["video"]}
     stamp = hashlib.sha1((json.dumps(core, sort_keys=True) + code_version()).encode()).hexdigest()[:16]
-    if out.is_file() and stamp_file.is_file() and json.loads(stamp_file.read_text()).get("stamp") == stamp:
+    if out.is_file() and master.is_file() and stamp_file.is_file() and json.loads(stamp_file.read_text()).get("stamp") == stamp:
         ctx["vis_done"][beat] = {**json.loads(stamp_file.read_text()), "reused": True}
         log.info("%s: unchanged, clip reused", beat)
         return
-    result, error = run_worker({**core, "out": str(out)}, folder / f"job-{beat}.json", log)
+    result, error = run_worker({**core, "out": str(out), "master": str(master)}, folder / f"job-{beat}.json", log)
     used, note = spec["template"], None
     if result is None:
         # A beat that cannot be drawn becomes a labelled placeholder (never a hole, never improvised).
         note = f"{spec['template']} could not be rendered ({error})"
         log.warning("%s: %s; rendering a placeholder instead", beat, note)
-        fallback = {**core, "template": "placeholder_card", "out": str(out),
+        fallback = {**core, "template": "placeholder_card", "out": str(out), "master": str(master),
                     "data": {"text": f"This beat could not be rendered as {spec['template']}.", "title": spec["data"].get("title", ""),
                              "wanted": spec["template"], "tag": spec["data"].get("tag", "")}}
         result, error2 = run_worker(fallback, folder / f"job-{beat}.json", log)
@@ -167,7 +169,8 @@ def render(job, ctx, log, beat):
                           "The visuals environment needs a look; details in the run log.")
     if result["frames"] != frames_wanted:
         note = (note + "; " if note else "") + f"clip is {result['frames']} frames, expected {frames_wanted}"
-    info = {"stamp": stamp, "template": used, "planned": spec["template"], "file": out.name, "seconds": result["seconds"],
+    info = {"stamp": stamp, "template": used, "planned": spec["template"], "file": out.name, "master": f"masters/{master.name}",
+            "bg": result["bg"], "seconds": result["seconds"],
             "frames": result["frames"], "render_s": result["render_s"], "note": note}
     stamp_file.write_text(json.dumps(info))
     ctx["vis_done"][beat] = {**info, "reused": False}

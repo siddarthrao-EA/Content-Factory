@@ -27,6 +27,7 @@ def main(channel):
     ok = 0
     for i, (name, (seconds, data)) in enumerate(SAMPLES.items(), 1):
         job = {"template": name, "seconds": seconds, "data": data, "video": video, "out": str(out / f"{i:02d}-{name}.mp4"),
+               "master": str(out / f"{i:02d}-{name}.mov"),
                "theme": {k: th[k] for k in ("colours", "fonts", "brand", "provenance_tag") if k in th}}
         result, error = run_worker(job, out / f"job-{name}.json", log)
         if result is None:
