@@ -191,6 +191,18 @@ def _checks_for(sec_kind, sentences, n, st):
     return out
 
 
+def _put_marker_last(sentences):
+    """The model leaves the ending's marker out. Python adds it after the last sentence's own end
+    (Rev 6.2 section 4). A marker the model wrote itself is left alone: if it sits mid-sentence the
+    model must redo that line, because Python cannot know how the sentence should read."""
+    last = next((s for s in reversed(sentences) if s["beat"] == "next_episode"), None)
+    if last is None or NEXT in last["text"]:
+        return
+    body = " ".join(last["text"].split())
+    if body:
+        last["text"] = f"{body if body[-1] in '.?:' else body.rstrip(',;') + '.'} {NEXT}"
+
+
 def section(job, ctx, log, n):
     ch = job.info["channel"]
     st, ing, p = settings(ch), _ingest(ctx), ctx["script_plan"]
@@ -248,6 +260,8 @@ def section(job, ctx, log, n):
                 s["visual"]["what"] = ""
             kept.append(s)
         ans["sentences"] = kept
+        if sec["kind"] == "ending":
+            _put_marker_last(kept)
 
     def check(ans):
         out = []

@@ -186,16 +186,16 @@ def part(job, ctx, log, n):
         for para in a["paragraphs"]:
             out += check_ids(para, allowed_f, allowed_a)
             out += check_text(para["text"], linked(para, facts, analysis), rules)[0]
-        w = sum(words(x["text"]) for x in a["paragraphs"])
-        if not (1 - tol) * sec["words"] <= w <= (1 + tol) * sec["words"]:
-            out.append(f"the part is {w} words in {len(a['paragraphs'])} paragraphs; it should be about {sec['words']} words "
-                       f"in {sec.get('paragraphs', '?')} paragraphs (within {tol:.0%})")
-        return out
+        return out                                                      # length is a flag below, never a retry
 
     answer, problems = call(ctx, f"spinoffs-blog-{n:02d}", task, PART, log, ch, num_predict=1800, check=check, fix=fix)
     if answer is None:
         answer = {"paragraphs": []}
     flags = []
+    w = sum(words(x["text"]) for x in answer["paragraphs"])
+    if answer["paragraphs"] and not (1 - tol) * sec["words"] <= w <= (1 + tol) * sec["words"]:
+        flags.append(f"the part is {w} words in {len(answer['paragraphs'])} paragraphs; it was planned at about {sec['words']} words "
+                     f"in {sec.get('paragraphs', '?')} paragraphs")
     for para in answer["paragraphs"]:
         flags += check_text(para["text"], linked(para, facts, analysis), rules)[1]
         k = len(sentences(para["text"]))

@@ -203,7 +203,8 @@ def check_diagram(d, image, linked, said):
     source = " ".join([figure_text(image), str(r.get("summary", ""))] + [" ".join(str(v) for v in m.values()) for m in r.get("marks", [])] +
                       [" ".join(str(v) for v in c.values()) for c in r.get("connections", [])])
     vocab = stems(british(source) + " " + source + " " + said + " " + " ".join(x.get("statement", "") + " " + x.get("quote", "") for x in linked))
-    known = fact_numbers(linked + [{"statement": said, "quote": ""}])
+    # A number the figure itself shows is the article's own; only numbers from nowhere are the model's.
+    known = fact_numbers(linked + [{"statement": said, "quote": ""}, {"statement": source, "quote": ""}])
     for what, text, limit in texts:
         if len(text) > limit:
             out.append(f'the {what} "{text[:30]}…" is {len(text)} characters; the limit is {limit}')

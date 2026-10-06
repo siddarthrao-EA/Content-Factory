@@ -2,7 +2,7 @@
 own mistakes (ids printed inside posts, ids in the wrong list, an analysis item as the "finding"), so the
 prompts themselves (P-03, P-05, P-07, P-10) are proven only by the first real run."""
 import json
-from helpers import Job, Model, context, eq, has, hasnt, log, world
+from helpers import SOURCE, Job, Model, context, eq, has, hasnt, log, world
 
 ep = world()
 from factory.stages.spinoffs import blog, common, meta, report, social
@@ -102,12 +102,16 @@ for n in range(2, 6):
     part_answer(n, "One can see the gap in every deck that a vendor has ever shown to a board of directors. " * round(p["sections"][n - 1]["words"] / 19))
 has("\n".join(ctx["spin_blog_parts"]["2"]["flags"]), 'never speaks to the reader as "you"'); eq(ctx["spin_blog_parts"]["1"]["flags"], [])
 part_answer(6, sent * 8)
+asked = len(model.asked)
+short = part_answer(3, "This part is far too short, and you can see that at once. " * 2)         # length is a flag, never a retry
+eq(len(model.asked) - asked, 1); eq(short["problems"], []); has("\n".join(short["flags"]), "it was planned at about")
 
 blog.page(job, ctx, log)
 html = (ep / "spinoffs" / "blog.html").read_text()
-hasnt(html, "finding-block", "—", "F005"); has(html, "stat-row", "based on 52 executive interviews")
+hasnt(html, '<div class="finding-block"', "F005"); has(html, "stat-row", "based on 52 executive interviews")
 has(html, "MIT Project NANDA, The GenAI Divide: State of AI in Business 2025 (2025), based on")       # X-05
 has("\n".join(ctx["spin_blog"]["flags"]), "no finding callout")
+assert html.count("—") <= (SOURCE / "theme" / "cab-article.html").read_text().count("—"), "the engine added an em dash to the blog page"
 
 # ---- YouTube metadata (P-07, P-08, P-09, S-15)
 same = [{"text": "95%. 80%. 28%. Why 'autonomous' AI keeps failing", "facts": ["F005", "F010", "F012"]},

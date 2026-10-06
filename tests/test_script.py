@@ -97,6 +97,13 @@ has(note, "each role_question sentence must be a real question", "standing alone
 hasnt(note, "440", "not given to this section")                              # S-03: the hook's numbers are allowed
 eq(out["problems"], []); eq(out["sentences"][-1]["text"], "That question has a practical answer. [NEXT EPISODE]")
 has(model.asked[-2], "F087:", "Reframe it")
+# the model leaves the marker out (the pilot's "The next chapter begins here."): Python adds it, no retry
+from factory.stages.script import steps as _steps
+lines = [{"text": "A real closing line.", "beat": "none"}, {"text": "The next chapter begins here", "beat": "next_episode"}]
+_steps._put_marker_last(lines); eq(lines[-1]["text"], "The next chapter begins here. [NEXT EPISODE]")
+lines = [{"text": "Where next?", "beat": "next_episode"}]; _steps._put_marker_last(lines); eq(lines[0]["text"], "Where next? [NEXT EPISODE]")
+lines = [{"text": "Design patterns come in [NEXT EPISODE].", "beat": "next_episode"}]; _steps._put_marker_last(lines)
+eq(lines[0]["text"], "Design patterns come in [NEXT EPISODE].")                    # a marker the model placed is left for the retry
 
 # ---- editor: the pilot's 11 edits all carried "[visual: ...]" in the sentence (S-01)
 old_edit = pilot["edits"]["accepted"][0]

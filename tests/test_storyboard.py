@@ -91,6 +91,14 @@ assert set(d["stages"][-1]["show"]) == {"b2", "b3>z2", "b3", "b4", "b4>z1"}     
 steps.diagram(job, ctx, log, 5)
 assert "diagram" not in ctx["sb_figures"]["5"] and ctx["sb_figures"]["5"]["fallback"]                    # fallback: the article's figure, framed
 
+# a number the figure itself shows is the article's own (Figure 5 showed 1848, 1921, 2024 and failed on them); an invented one is not
+_d = {"title": "Mill 1848", "zones": [{"id": "z1", "label": "1848 Mill", "note": ""}], "boxes": [{"id": "b1", "zone": "z1", "label": "Mill 1848"}],
+      "arrows": [], "boundary": {"between": [], "gate": ""}, "stages": [{"sentence": "S1", "show": ["z1"]}, {"sentence": "S2", "show": ["b1"]}]}
+_im = {"caption": "Figure 5", "reading": {"labels": ["Mill 1848", "Knight 1921"], "summary": "three disciplines"}}
+eq(fig.check_diagram(_d, _im, [], "Mill wrote in the year eighteen forty-eight."), [])
+_d["boxes"][0]["label"] = "Mill 1853"
+has("\n".join(fig.check_diagram(_d, _im, [], "Mill wrote.")), '"1853"')
+
 # ---- section 4, planned around Figure 3; the stand-in repeats pilot mistakes first
 rest = [r["id"] for r in voice["sentences"] if r["section"] == 4 and r["id"] not in s3]
 def plan4(text):
