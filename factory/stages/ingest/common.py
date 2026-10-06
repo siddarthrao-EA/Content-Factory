@@ -19,24 +19,42 @@ def episode(ctx) -> Path:
     return Path(ctx["episode_dir"])
 
 
-def sections(ep: Path) -> list[dict]:
-    """The article's body sections: each heading up to the next one, if it holds any text."""
+def section_blocks(ep: Path) -> list[dict]:
+    """The article's body sections with their raw blocks: each heading up to the next one, if it holds any text.
+    `first` and `last` are block numbers in the article (the numbering Intake uses for images)."""
     md_lines = (ep / "source" / "article.md").read_text().splitlines()
     body = "\n".join(md_lines[:body_and_rest(md_lines)])
     out, cur = [], None
-    for b in blocks(body):
+    for i, b in enumerate(blocks(body)):
         if b.lstrip().startswith("#"):
-            cur = {"title": clean_md(b), "blocks": []}
+            cur = {"title": clean_md(b), "blocks": [], "first": i, "last": i}
             out.append(cur)
         elif cur is not None:
             cur["blocks"].append(b)
+            cur["last"] = i
     result = []
     for s in out:
         text = [clean_md(b) for b in s["blocks"]]
         text = [t for t in text if t and not re.match(r"^(Figure|Fig\.?)\s*\d+", t)]
         if s["title"] and text:
-            result.append({"n": len(result) + 1, "title": s["title"], "text": "\n\n".join(text)})
+            result.append({"n": len(result) + 1, "title": s["title"], "text": "\n\n".join(text),
+                           "blocks": s["blocks"], "first": s["first"], "last": s["last"]})
     return result
+
+
+def sections(ep: Path) -> list[dict]:
+    """The article's body sections: number, title and readable text."""
+    return [{"n": s["n"], "title": s["title"], "text": s["text"]} for s in section_blocks(ep)]
+
+
+def section_of_block(ep: Path, block: int) -> int | None:
+    """The numbered section a block (for example an image) sits in; the nearest earlier one if it sits
+    under a heading that holds no text of its own."""
+    hit = None
+    for s in section_blocks(ep):
+        if s["first"] <= block:
+            hit = s["n"]
+    return hit
 
 
 def norm(text: str) -> str:
@@ -49,6 +67,53 @@ def norm(text: str) -> str:
     t = re.sub(r"\s+", " ", t)
     t = re.sub(r" ([.,;:!?])", r"\1", t)        # "value ." -> "value." after markers are removed
     return t.strip().lower()
+
+
+_FOLD = {"’": "'", "‘": "'", "“": '"', "”": '"', "—": "-", "–": "-", "\u00a0": " "}
+
+
+def _fold(text):
+    """Text folded for matching (plain quotes and dashes, single spaces, lower case), with a map from each
+    folded character back to its place in the original."""
+    out, where, space = [], [], True
+    for i, ch in enumerate(text):
+        ch = _FOLD.get(ch, ch)
+        if ch.isspace():
+            if not space:
+                out.append(" ")
+                where.append(i)
+            space = True
+            continue
+        out.append(ch.lower())
+        where.append(i)
+        space = False
+    return "".join(out), where
+
+
+def cut_quote(text: str, start: str, end: str) -> str | None:
+    """The shortest passage of `text` that begins with `start` and ends with `end`, in the text's own
+    characters (Rev 6.1 I-04: the model names the first and last words; Python cuts the passage)."""
+    folded, where = _fold(text)
+    a, b = _fold(start)[0].strip(), _fold(end)[0].strip().rstrip(".,;:") or _fold(end)[0].strip()
+    a = a.rstrip(".,;:") if len(a) > 3 else a
+    if not a or not b:
+        return None
+    best, i = None, folded.find(a)
+    while i >= 0:
+        j = folded.find(b, i)
+        while j >= 0 and j + len(b) < i + len(a):          # the end must not finish before the start does
+            j = folded.find(b, j + 1)
+        if j >= 0 and (best is None or j + len(b) - i < best[1] - best[0]):
+            best = (i, j + len(b))
+        i = folded.find(a, i + 1)
+    if best is None:
+        return None
+    first, last = where[best[0]], where[best[1] - 1] + 1
+    while last < len(text) and text[last] in ".!?”\"’'":     # keep the passage's closing mark
+        last += 1
+        if text[last - 1] in ".!?":
+            break
+    return text[first:last]
 
 
 def article_prefix(ep: Path) -> str:
@@ -85,7 +150,7 @@ def ask(ctx, piece, task, schema, log, prefix="", images=None, keep_alive=None, 
         except ollama.ModelError as e:
             stats_all.append(e.stats)
             reason = str(e)
-        log.warning("%s: attempt %d unusable — %s", piece, attempt, reason)
+        log.warning("%s: attempt %d unusable: %s", piece, attempt, reason)
         note = f"\n\nYour previous answer could not be used because {reason}. Answer again, following the structure exactly."
     _record(ctx, piece, stats_all, reason)
     return None

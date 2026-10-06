@@ -3,13 +3,13 @@ Write section $n of the script.
 The whole plan, for orientation:
 - Thesis: $thesis
 - Promise: $promise
-- Opening hook: $hook
+- Opening event: $hook
 - Sections: $outline
 
 This section:
 - Name: $name ($kind)
 - Purpose: $purpose
-- Length: about $words words.
+- Length: about $words spoken words, which is about $sentences sentences. A figure counts as the words it takes to say it ("2021" is two words).
 $special
 Facts you may use (id: statement):
 $facts
@@ -21,7 +21,12 @@ The previous section ended with:
 $previous
 
 Write the section as sentences, in order. For each sentence:
-- text: the sentence, ready to be read aloud.
-- facts and analysis: the ids of every fact and analysis item the sentence relies on. A sentence that states a number, a date or a name must list the fact it comes from.
+- text: the sentence exactly as the narrator says it, and nothing else. No notes, no stage directions, nothing in square brackets, no ids.
+- facts and analysis: the ids of every fact and analysis item the sentence relies on. Fact ids (F...) go only in facts, analysis ids (A...) only in analysis. A sentence that states a number, a date or a name must list the fact it comes from.
 - beat: "hook", "promise", "role_question", "next_episode" or "none".
-- visual: kind ("evidence" if the screen proves the sentence, "tone" if it sets the mood) and see (one short line: what the viewer sees).
+- visual: what the screen should show while the sentence is spoken.
+  - kind: "evidence" if the screen proves the sentence, "tone" if it sets the mood.
+  - show: one of number, chart, diagram, timeline, document, quotation, person_or_place, text.
+  - what: one short line naming the data, diagram or document, using only what the facts give. No logos, no footage, no screenshots, no photographs of things, no colours or styling.
+
+When an explanation is ruled out, word it exactly as strongly as the facts do: if a fact names something as a cause, the script may say it is "not the only cause", never that it is "not a cause".

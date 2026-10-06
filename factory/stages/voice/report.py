@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 
 from ... import config
+from ...textfix import spoken_word_count
 from ...gitsave import save as git_save
 from ..intake.common import channel_repo, read_yaml, write_yaml
 from .steps import episode, pronunciation, settings
@@ -41,14 +42,14 @@ def report(job, ctx, log):
         if not rows:
             continue
         secs = sum(r["seconds"] for r in rows)
-        words = sum(len(r["spoken"].split()) for r in rows)
+        words = sum(spoken_word_count(r["spoken"]) for r in rows)        # a figure counts as the words it takes to say (V-01)
         wpm = words / secs * 60 if secs else 0
         sections.append({"n": n, "name": names.get(str(n), ""), "sentences": len(rows), "words": words,
                          "start": rows[0]["start"], "end": rows[-1]["end"], "wpm": round(wpm)})
         if not lo <= wpm <= hi:
             flags.append(f"Section {n} ({names.get(str(n), '')}): pace is {wpm:.0f} words per minute; the target is {st['wpm']} (within {st['pace_tolerance']:.0%})")
     spoken_secs = sum(r["seconds"] for r in sentences)
-    all_words = sum(len(r["spoken"].split()) for r in sentences)
+    all_words = sum(spoken_word_count(r["spoken"]) for r in sentences)
     overall = all_words / spoken_secs * 60 if spoken_secs else 0
     if not j.get("two_pass"):
         flags.append("Loudness was levelled in one pass, not two (the measuring pass gave no reading).")

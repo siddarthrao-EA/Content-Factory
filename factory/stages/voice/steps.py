@@ -89,15 +89,24 @@ def spoken(job, ctx, log):
     log.info("Spoken text ready: %d sentences in %d sections", len(items), len(ctx["voice_sections"]))
 
 
-def speak(job, ctx, log, n):
+def speak(job, ctx, log):
+    """Speak the whole narration in one voice process (the model is loaded once). The worker saves each
+    sentence as it goes and skips any sentence whose file already matches its text, voice and speed."""
     st = settings(job.info["channel"])
     folder = media(job, ctx)
-    todo = [i for i in ctx["voice_items"] if i["section"] == n]
+    todo = ctx["voice_items"]
+    wanted = {f"{i['id']}.wav" for i in todo}
+    for old in folder.glob("S*-*.wav"):               # sentences that are no longer in the script
+        if old.name not in wanted:
+            old.unlink()
+            Path(str(old) + ".stamp").unlink(missing_ok=True)
     out = worker("speak", {"lang": st["lang"], "voice": st["voice"], "speed": st["speed"],
                            "items": [{"id": i["id"], "text": i["spoken"], "out": str(folder / f"{i['id']}.wav")} for i in todo]},
                  folder, st["worker_timeout_s"], log)
-    ctx["voice_audio"].update(out)
-    log.info("Section %d spoken: %d sentences, %.1f s of audio", n, len(todo), sum(v["seconds"] for v in out.values()))
+    ctx["voice_audio"] = out
+    kept = sum(1 for v in out.values() if v.get("reused"))
+    log.info("Narration spoken: %d sentences (%d already had their file), %.1f s of audio",
+             len(todo), kept, sum(v["seconds"] for v in out.values()))
 
 
 def listen(job, ctx, log):

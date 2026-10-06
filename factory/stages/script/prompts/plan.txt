@@ -1,12 +1,27 @@
-Plan a YouTube script of $words_min to $words_max words (the sponsor slot is not counted) from the material below.
+Plan a YouTube script of $words_min to $words_max spoken words (the sponsor slot is not counted) from the material below. A figure counts as the words it takes to say it: "2021" is two words, "304 million" is five.
 
 Plan:
-- hooks: exactly 3 genuinely different openings. Each: event_date and event (a dated event, told as action), consequence, ruled_out (the obvious explanations that do not explain it), bridge (the link to today), facts (the fact ids it uses).
+- hooks: exactly 3 genuinely different openings. Each one is an action taken by a named actor on a date: a company launched something, a regulator fined someone, a firm lost money on a day. A study, a survey or a statistic is not an event; statistics may support the hook but cannot be the hook. Each hook:
+  - event_date: when it happened (it must contain the year).
+  - event: who did what, in one plain sentence.
+  - opening: the event told as one spoken sentence that names the actor and the date, written as it would be said aloud (not as "date: event").
+  - consequence: what it cost or caused.
+  - ruled_out: the obvious explanations that do not fully explain it. Word them exactly as strongly as the facts do: if the facts say a cause played a part, write "not only" or "not merely", never "not caused by".
+  - bridge: the link to today.
+  - facts: the fact ids it uses.
 - chosen_hook: the id of the strongest hook; why: one sentence.
 - thesis: the video's central argument in one sentence.
-- promise: the question the video promises to answer, stated plainly. It must match the title style: stacked numbers, then a how or why question.
-- sections: in order. The first section is the hook, the last is the ending. Each: name, kind (hook, body, case, framework or ending), purpose (one line), words (its word budget), facts and analysis (the ids it may use). Every fact a section needs must be assigned to it; a fact may appear in more than one section.
-- sponsor_after: the number of the section after which the 60-second sponsor slot goes. It must fall after the diagnosis, about 40 to 55 percent of the way through by words.
+- title: the title for the screen, in the profile's title style: stacked numbers, then a how or why question. Its numbers must come from the facts.
+- promise: the same question as one plain spoken sentence, as the narrator will say it. No stacked numbers, no title wording: a sentence a person would say.
+- sections: in order. The first section is the hook, the last is the ending. Keep the article's order of ideas (the facts below are listed in the article's order); change it only for a reason you state in order_reason. Each section:
+  - name: a working name for the plan.
+  - chapter: the name a viewer sees in the chapter list, 2 to 5 plain words about the subject. Never a word about structure such as "closing", "movement", "section", "sponsor" or "case study".
+  - kind: hook, body, case, framework or ending.
+  - purpose: one line.
+  - words: its budget in spoken words (at least 60).
+  - facts and analysis: the ids it may use. Fact ids (F...) go only in facts, analysis ids (A...) only in analysis. Every fact a section needs must be assigned to it; a fact may appear in more than one section.
+- order_reason: "" if the sections follow the article's order; otherwise one sentence saying why not.
+- sponsor_after: the number of the section after which the 60-second sponsor slot goes. The sponsor slot is a position between two sections. It is not a section: never add a section for it. It must fall after the diagnosis, about 40 to 55 percent of the way through by words.
 
 Follow the profile's compression rule for cases, and its bookend ending.
 
@@ -18,5 +33,5 @@ $cases
 Facts (id: statement):
 $facts
 
-Analysis, the author's own argument (id: statement [facts it uses]):
+Analysis, the author's own argument (id: statement [what it rests on]):
 $analysis

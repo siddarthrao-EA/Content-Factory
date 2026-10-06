@@ -29,7 +29,7 @@ def check_files(folder: Path) -> list[str]:
         if p.stat().st_size > limit:
             problems.append(f"{p.relative_to(folder)} is {p.stat().st_size / 1048576:.1f} MB (Git limit here is {config.GIT_MAX_FILE_MB} MB)")
         elif p.suffix.lower() in MEDIA_SUFFIXES:
-            problems.append(f"{p.relative_to(folder)} is audio/video/scan — those never go in Git")
+            problems.append(f"{p.relative_to(folder)} is audio/video/scan: those never go in Git")
     return problems
 
 

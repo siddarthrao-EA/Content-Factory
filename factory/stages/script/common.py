@@ -5,7 +5,9 @@ import string
 from pathlib import Path
 
 from ... import config, ollama
+from ...textfix import british, british_problems, percent_style, spoken_word_count, strip_brackets, strip_id_marks, tidy_all
 from ..intake.common import channel_repo, channel_settings
+from ..voice.spoken import spoken as to_spoken
 
 PROMPTS = Path(__file__).parent / "prompts"
 ROLES = ["The Architect", "The Engineer", "The Principal"]
@@ -33,9 +35,12 @@ def prefix(channel) -> str:
             "\n>>>\n\nTASK:\n")
 
 
-def call(ctx, piece, task, schema, log, channel, num_predict=3000, check=None):
+def call(ctx, piece, task, schema, log, channel, num_predict=3000, check=None, fix=None):
     """Up to MODEL_RETRIES retries. Returns (answer, problems): the last structurally valid answer
-    is kept even if Python's checks still find problems; those become flags for review."""
+    is kept even if Python's checks still find problems; those become flags for review.
+
+    Before any check, Python makes the fixes it can make itself (Rev 6.1 X-01 to X-03): ids are filed in
+    the right list, then `fix(answer)` does the stage's own repairs. A retry is only for what the model must redo."""
     system = prompt("system")
     note, best, problems, stats_all = "", None, ["no usable answer"], []
     for attempt in range(1, config.MODEL_RETRIES + 2):
@@ -48,6 +53,9 @@ def call(ctx, piece, task, schema, log, channel, num_predict=3000, check=None):
             stats_all.append(e.stats)
             reason = str(e)
         else:
+            tidy_all(answer)
+            if fix:
+                fix(answer)
             best, problems = answer, (check(answer) if check else [])
             if not problems:
                 break
@@ -56,6 +64,13 @@ def call(ctx, piece, task, schema, log, channel, num_predict=3000, check=None):
         note = f"\n\nYour previous answer could not be used as it was: {reason}. Write it again, fixing exactly these points."
     ctx.data.setdefault("model_calls", {})[piece] = {"attempts": stats_all, "problems": problems}
     return best, problems
+
+
+def clean_narration(text):
+    """What Python repairs in a narration sentence itself: stage notes and id marks out (S-01), British
+    spelling and date order (X-02, X-03), percentages written as words (P-13). Returns (text, ids found in it)."""
+    text, ids = strip_id_marks(strip_brackets(text, keep=[NEXT]))
+    return percent_style(british(text), "word"), ids
 
 
 # ---------- sentence checks ----------
@@ -133,12 +148,9 @@ def check_sentence(s, facts_by_id, analysis_by_id, allowed_facts, allowed_analys
         problems.append(f'"{text[:50]}…" uses a dash (use a full stop, comma, colon or brackets)')
     if "!" in text:
         problems.append(f'"{text[:50]}…" uses an exclamation mark')
-    for us, uk in US_SPELL.items():
-        if re.search(rf"\b{us}", text, re.I):
-            problems.append(f'"{us}" should be "{uk}" (British spelling)')
-    for m in IZE.finditer(text):
-        if m.group(1).lower() not in IZE_OK:
-            problems.append(f'"{m.group(0)}" should use -ise (British spelling)')
+    problems += british_problems(text)
+    if re.search(r"\[(?!NEXT EPISODE\])", text):
+        problems.append(f'"{text[:50]}…" has a note in square brackets; the text is only what the narrator says')
     low = text.lower()
     hard, soft = banned
     for b in hard:
@@ -150,7 +162,7 @@ def check_sentence(s, facts_by_id, analysis_by_id, allowed_facts, allowed_analys
     for b in soft:
         if re.search(rf"\b{re.escape(b.lower())}", low):
             flags.append(f'"{b}" appears; check it is literal, not figurative')
-    words = len(text.split())
+    words = spoken_word_count(to_spoken(text))
     if words > settings["max_sentence_words"]:
         flags.append(f"{words}-word sentence (longer than one breath)")
     c = CERTAIN.search(text)
@@ -163,11 +175,35 @@ def check_sentence(s, facts_by_id, analysis_by_id, allowed_facts, allowed_analys
         prev = tok
     context = " ".join(it.get("statement", "") + " " + it.get("quote", "") for it in linked)
     for nm in sorted(names):
-        if nm in " ".join(ROLES) or nm in context or nm in {"The", "This", "That", "These", "Those", "Article"}:
+        if nm in " ".join(ROLES) or nm in {"The", "This", "That", "These", "Those", "Article"}:
+            continue
+        if any(len(stem) >= 3 and stem in context for stem in name_stems(nm)):
             continue
         flags.append(f'name "{nm}" is not in the facts this sentence is tagged with')
     return problems, flags
 
 
+def name_stems(name):
+    """A name and the plain forms behind it: "MIT's" -> MIT, "Kantian" -> Kant (Rev 6.1 S-05)."""
+    base = re.sub(r"['’]s?$", "", name)
+    out = [name, base]
+    for end in ("ians", "ian", "ean", "ists", "ist", "ism", "an", "s"):
+        if base.endswith(end) and len(base) - len(end) >= 3:
+            out.append(base[:-len(end)])
+    return out
+
+
+def spoken_words(text):
+    """Words as the voice says them: a figure counts as the words it takes to say it (Rev 6.1 V-01)."""
+    return spoken_word_count(to_spoken(text))
+
+
 def words_of(sentences):
-    return sum(len(s["text"].replace(NEXT, "").split()) for s in sentences)
+    return sum(spoken_words(s["text"]) for s in sentences)
+
+
+def hint_numbers_ok(sentence, linked):
+    """S-04: every number in the visual hint is in the sentence itself or in the facts it is tagged with."""
+    known = fact_numbers(linked) | {round(n, 6) for n in numbers_in(sentence["text"])}
+    what = (sentence.get("visual") or {}).get("what", "")
+    return all(round(n, 6) in known for n in numbers_in(what))

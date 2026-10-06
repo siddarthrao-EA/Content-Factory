@@ -1,6 +1,9 @@
 """Stage 4: Voice (Rev 5 §8; stand-in voice: Kokoro). Runs from script.json only.
 
-spoken -> voice-NN (one per section with something to say) -> listen -> join -> report -> save
+spoken -> speak (one voice process for the whole narration) -> listen -> join -> report -> save
+
+The voice model is loaded once (Rev 6.1 V-06). Every sentence is still saved as its own file as soon as it is
+spoken, so a stopped run loses nothing: on a resume, sentences that already have their file are skipped.
 
 The engine never imports the voice libraries. Speaking, listening and joining are done by
 worker.py, run with the separate voice environment (~/voice-env), so their memory is released
@@ -12,19 +15,18 @@ from . import report, steps
 
 
 def pieces(ctx) -> list[str]:
-    secs = ctx.get("voice_sections") or []
-    return ["spoken"] + [f"voice-{n:02d}" for n in secs] + ["listen", "join", "report", "save"]
+    return ["spoken", "speak", "listen", "join", "report", "save"]
 
 
 def kind_for(step) -> str:
-    return "voice" if re.match(r"^(voice-\d+|listen|join)$", step) else "light"
+    return "voice" if re.match(r"^(speak|listen|join)$", step) else "light"
 
 
 def run_piece(step, job, ctx, log):
     if step == "spoken":
         steps.spoken(job, ctx, log)
-    elif step.startswith("voice-"):
-        steps.speak(job, ctx, log, int(step.split("-")[1]))
+    elif step == "speak":
+        steps.speak(job, ctx, log)
     elif step == "listen":
         steps.listen(job, ctx, log)
     elif step == "join":

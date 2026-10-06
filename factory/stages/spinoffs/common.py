@@ -9,9 +9,10 @@ import string
 from pathlib import Path
 
 from ... import config, ollama
+from ...textfix import a_an, british, british_problems, percent_style, strip_id_marks, tidy_all
 from ..intake.common import channel_settings, read_yaml
-from ..script.common import (DASHES, IZE, IZE_OK, PATTERNS, PERSON, US_SPELL, banned_from_profile,
-                             fact_numbers, numbers_in, prefix, profile_text)
+from ..script.common import (DASHES, PATTERNS, PERSON, banned_from_profile, fact_numbers, numbers_in, prefix,
+                             profile_text)
 
 PROMPTS = Path(__file__).parent / "prompts"
 VIDEO_URL = "[VIDEO URL]"
@@ -27,6 +28,8 @@ DEFAULTS = {
     "x_max_chars": 280, "x_link_chars": 24,       # voice.md: 280 including the link (23 on X, plus a space)
     "hashtags": False,
     "blog_words": [800, 1200], "blog_tag": "Architecture", "blog_tolerance": 0.25, "read_wpm": 230,
+    "blog_paragraph_words": 65, "blog_paragraph_sentences": [2, 4],      # P-03, P-04
+    "blog_section_facts": 6, "blog_section_analysis": 4,                  # P-03: the cap per section
     "full_essay_line": "This is a shorter version of the full essay.", "full_essay_link": "Read the full essay",
     "titles": [3, 5], "title_max_chars": 99, "tags": [8, 15], "tags_max_chars": 500,
     "link_check_timeout_s": 15,
@@ -72,9 +75,58 @@ def lines(ids, by_id, n=220):
     return "\n".join(f"{i}: {short(by_id[i]['statement'], n)}" for i in ids if i in by_id) or "(none)"
 
 
-def call(ctx, piece, task, schema, log, channel, num_predict=2500, check=None):
+def clean(text):
+    """What Python repairs in blog, post and title text itself: id marks out (P-01), British spelling and
+    date order (X-02, X-03), "95%" not "95 percent" (P-13), "a"/"an" (P-12). Returns (text, ids found in it)."""
+    text, ids = strip_id_marks(text)
+    return a_an(percent_style(british(text), "sign")), ids
+
+
+def clean_item(item, keys=("text",)):
+    """Clean an item's prose and move any ids found in it to its id lists. Works in place."""
+    for k in keys:
+        if isinstance(item.get(k), str):
+            item[k], ids = clean(item[k])
+            for i in ids:
+                tag = "facts" if i[0] == "F" else "analysis"
+                if tag in item and i not in item[tag]:
+                    item[tag].append(i)
+    return item
+
+
+def sentences(text) -> list[str]:
+    """A paragraph's sentences. Initials and common short forms do not end a sentence."""
+    out, start = [], 0
+    for m in re.finditer(r"[.!?][\"”’)]*\s+(?=[A-Z“\"‘'(\d€$£])", text):
+        before = text[start:m.start() + 1]
+        last = before.split()[-1] if before.split() else ""
+        if re.fullmatch(r"(?:[A-Za-z]\.)+|(?:Mr|Mrs|Ms|Dr|Prof|Inc|Ltd|Co|Corp|vs|No|St|Art|Ch|Fig|approx|e\.g|i\.e)\.", last):
+            continue
+        out.append(text[start:m.end()].strip())
+        start = m.end()
+    tail = text[start:].strip()
+    return out + ([tail] if tail else [])
+
+
+def title_examples(profile) -> list[str]:
+    """Example titles quoted in voice.md's Titles line; a generated title may never equal one (P-07)."""
+    for line in profile.splitlines():
+        if line.strip().lower().startswith("- **titles:**"):
+            return [q for q in re.findall(r'"([^"]{12,})"', line)]
+    return []
+
+
+def same_text(a, b) -> bool:
+    key = lambda t: re.sub(r"[^a-z0-9%]+", " ", t.lower()).strip()
+    return key(a) == key(b)
+
+
+def call(ctx, piece, task, schema, log, channel, num_predict=2500, check=None, fix=None):
     """Up to MODEL_RETRIES retries, each told why the last answer failed. Returns (answer, problems):
-    the last structurally valid answer is kept even if checks still fail; those become flags."""
+    the last structurally valid answer is kept even if checks still fail; those become flags.
+
+    Before any check Python files every id in the right list (X-01) and runs `fix(answer)`, the piece's
+    own repairs. A retry is only for what the model must redo."""
     system = prompt("system")
     note, best, problems, stats_all = "", None, ["no usable answer"], []
     for attempt in range(1, config.MODEL_RETRIES + 2):
@@ -87,6 +139,9 @@ def call(ctx, piece, task, schema, log, channel, num_predict=2500, check=None):
             stats_all.append(e.stats)
             reason = str(e)
         else:
+            tidy_all(answer)
+            if fix:
+                fix(answer)
             best, problems = answer, (check(answer) if check else [])
             if not problems:
                 break
@@ -113,6 +168,7 @@ class Rules:
         profile = profile_text(channel)
         self.banned = banned_from_profile(profile)
         self.cliff = cliffhangers(profile)
+        self.title_examples = title_examples(profile)
         self.st = settings(channel)
 
 
@@ -133,12 +189,9 @@ def check_text(text, linked, rules, person="you", cliff=True):
         problems.append(f"{tag} uses a dash (use a full stop, comma, colon or brackets)")
     if "!" in text:
         problems.append(f"{tag} uses an exclamation mark")
-    for us, uk in US_SPELL.items():
-        if re.search(rf"\b{us}", text, re.I):
-            problems.append(f'"{us}" should be "{uk}" (British spelling)')
-    for m in IZE.finditer(text):
-        if m.group(1).lower() not in IZE_OK:
-            problems.append(f'"{m.group(0)}" should use -ise (British spelling)')
+    problems += british_problems(text)
+    if re.search(r"(?<![\w-])[FA]\d{3}(?![\w-])", text):
+        problems.append(f"{tag} has an id written in the text; ids go only in the id lists")
     low = text.lower()
     hard, soft = rules.banned
     for b in hard:

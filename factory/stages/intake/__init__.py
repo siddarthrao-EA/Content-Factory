@@ -1,4 +1,4 @@
-"""Stage 0 — Intake (Rev 5 §7.1). No model; every piece is a save point.
+"""Stage 0: Intake (Rev 5 §7.1). No model; every piece is a save point.
 
 check -> episode -> convert -> sources -> images -> receipt -> save
 """

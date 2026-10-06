@@ -50,9 +50,9 @@ def run(job, ctx, log):
             if info["width"] < min_w:
                 warnings.append(f"{label} is {info['width']} px wide; full-screen use needs ≥ {min_w} px.")
             if info["figure"] is None:
-                warnings.append(f"{path.name} ({info['width']}×{info['height']}) has no \"Figure N\" caption — decorative?")
+                warnings.append(f"{path.name} ({info['width']}×{info['height']}) has no \"Figure N\" caption: decorative?")
             if info["bytes"] > config.GIT_MAX_FILE_MB * 1024 * 1024:
-                warnings.append(f"{label} is over {config.GIT_MAX_FILE_MB} MB — too big for Git.")
+                warnings.append(f"{label} is over {config.GIT_MAX_FILE_MB} MB: too big for Git.")
             images.append(info)
 
     nums = [im["figure"] for im in images if im["figure"]]

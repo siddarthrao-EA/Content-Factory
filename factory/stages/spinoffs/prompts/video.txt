@@ -1,13 +1,17 @@
 Write the $platform post that goes out with a short clip of the new DataDomine video. The clip plays in the post itself.
 
-The post states what the video establishes. It is complete in itself and does not tease.
+The post says what the video establishes: its argument and where it ends up, not a list of statistics. One number is enough to anchor it. It is complete in itself and does not tease.
 
 $shape
-- facts and analysis: the ids of every item the post relies on.
+- facts and analysis: the ids of every item the post relies on. The ids go here and only here: the post itself contains no ids.
 
 The video's promise: $promise
 The video's argument: $thesis
 The video opens with: $hook
+The video closes with: $closing
 
 Facts you may use (id: statement):
 $facts
+
+Analysis you may use (id: statement):
+$analysis

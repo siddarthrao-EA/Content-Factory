@@ -1,0 +1,15 @@
+Below are the facts and the author's analysis found in one article, in the article's order. Each analysis item shows, in square brackets, the items it is already linked to.
+
+Find the links that are missing: an analysis item that relies on a fact or on another analysis item that is not in its brackets. Most missing links point to an earlier part of the article, for example a conclusion that rests on a number stated several sections before.
+
+links: one entry for each analysis item that needs more links, and only those:
+- id: the analysis id (for example "A012").
+- uses: the ids to add (fact ids such as "F005", analysis ids such as "A003"). Only ids from the lists below.
+
+Do not repeat links that are already in the brackets. Do not link an item to itself. If an analysis item states a number, it must be linked to the fact that number comes from.
+
+Facts (id: statement):
+$facts
+
+Analysis (id: statement [linked to]):
+$analysis

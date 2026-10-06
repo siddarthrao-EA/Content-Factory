@@ -83,7 +83,7 @@ def chat(messages, schema, keep_alive=None, num_predict=4096):
 
 
 def validate(value, schema, path="answer") -> list[str]:
-    """Small JSON-schema check (type, enum, required, properties, items) — no extra package."""
+    """Small JSON-schema check (type, enum, required, properties, items): no extra package."""
     out = []
     types = schema.get("type")
     if types:

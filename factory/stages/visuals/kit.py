@@ -47,6 +47,7 @@ class Theme:
         self.serif, self.sans = f["serif"], f["sans"]
         self.brand = d.get("brand", {})
         self.tag_mode = d.get("provenance_tag", "drawn")
+        self.tag_px = float(d.get("provenance_tag_px", 30))
 
 
 class Beat(Scene):
@@ -193,12 +194,15 @@ class Beat(Scene):
         label = " ".join(str(self.d.get("tag") or "").split())
         if not label or self.th.tag_mode != "drawn":
             return None
-        mark = Rectangle(width=10 / U, height=10 / U, stroke_width=0).set_fill(self.th.accent, opacity=1)
-        t = self.text(label, 21, self.th.slate)
-        if t.width > (W - 2 * M - 30) / U:
-            t.scale_to_fit_width((W - 2 * M - 30) / U)
-        self.place(mark, M + 5, H - 62)
-        self.place(t, M + 26, H - 62, "left")
+        px = self.th.tag_px
+        side = round(px * 0.48)
+        mark = Rectangle(width=side / U, height=side / U, stroke_width=0).set_fill(self.th.accent, opacity=1)
+        t = self.text(label, px, self.th.slate)
+        room = W - 2 * M - side - 20
+        if t.width > room / U:
+            t.scale_to_fit_width(room / U)
+        self.place(mark, M + side / 2, H - 64)
+        self.place(t, M + side + 16, H - 64, "left")
         return VGroup(mark, t)
 
     def open_with(self, *first, rt=0.5):

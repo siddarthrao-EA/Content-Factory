@@ -16,6 +16,7 @@ VISUALS_PYTHON = Path(os.environ.get("FACTORY_VISUALS_PYTHON", config.HOME / "vi
 HERE = Path(__file__).parent
 WORKER = HERE / "worker.py"
 WORKER_TIMEOUT_S = 1800
+THEME_KEYS = ("colours", "fonts", "brand", "provenance_tag", "provenance_tag_px")     # what the drawing code is given
 
 
 def episode(ctx) -> Path:
@@ -107,10 +108,12 @@ def theme(job, ctx, log):
     sb = json.loads((episode(ctx) / "storyboard.json").read_text())
     fps, ins = th["video"]["fps"], th["inserts"]
     title = ""
-    spin = episode(ctx) / "spinoffs.json"
+    spin, script = episode(ctx) / "spinoffs.json", episode(ctx) / "script.json"
     if spin.is_file():
         titles = json.loads(spin.read_text()).get("youtube", {}).get("titles") or []
         title = titles[0]["text"] if titles else ""
+    if not title and script.is_file():
+        title = json.loads(script.read_text()).get("title", "")
     fixed = {"brand_intro_outro": ins["intro_s"], "sponsor_card": ins["sponsor_card_s"],
              "source_card": ins["source_card_s"], "end_screen": ins["end_screen_s"]}
     jobs, order = {}, []
@@ -119,13 +122,21 @@ def theme(job, ctx, log):
         if tpl in fixed:
             seconds = float(fixed[tpl])
             data = {"title": title} if tpl == "brand_intro_outro" else {}
-            if tpl == "source_card":
-                data = {"items": _sources(ctx, sb["timeline"])}
+            if tpl == "source_card":      # the storyboard splits the sources into cards (VZ-01); older storyboards have one card
+                data = ({"title": b.get("title", "Sources"), "items": b["items"], "first": b.get("first", 1)} if "items" in b
+                        else {"items": _sources(ctx, sb["timeline"])[:7]})
         else:
             # Whole frames, counted from the beat's place on the timeline, so clips never drift against the narration.
             seconds = (round(b["end"] * fps) - round(b["start"] * fps)) / fps
             data = {"title": b.get("title", ""), "text": b.get("text", ""), "items": b.get("items", []),
                     "tag": b.get("provenance_tag") or "", "wanted": b.get("wanted", "")}
+            if b.get("figure"):           # one of the article's figures: the diagram, and the image for the framed fallback
+                data.update(figure=b["figure"], caption=b.get("caption", ""),
+                            image=str(episode(ctx) / "source" / "images" / b["image"]))
+                if tpl == "figure_diagram":
+                    data.update(diagram=b.get("diagram"), stages=b.get("stages", []))
+                else:
+                    data["text"] = b.get("caption", "")
         if seconds < 2 / fps:
             continue
         jobs[b["beat"]] = {"template": tpl, "seconds": seconds, "data": data}
@@ -147,7 +158,7 @@ def render(job, ctx, log, beat):
     stamp_file = folder / f"{beat}.json"
     frames_wanted = round(spec["seconds"] * th["video"]["fps"])
     core = {"template": spec["template"], "seconds": spec["seconds"], "data": spec["data"],
-            "theme": {k: th[k] for k in ("colours", "fonts", "brand", "provenance_tag") if k in th}, "video": th["video"]}
+            "theme": {k: th[k] for k in THEME_KEYS if k in th}, "video": th["video"]}
     stamp = hashlib.sha1((json.dumps(core, sort_keys=True) + code_version()).encode()).hexdigest()[:16]
     if out.is_file() and master.is_file() and stamp_file.is_file() and json.loads(stamp_file.read_text()).get("stamp") == stamp:
         ctx["vis_done"][beat] = {**json.loads(stamp_file.read_text()), "reused": True}
@@ -155,6 +166,14 @@ def render(job, ctx, log, beat):
         return
     result, error = run_worker({**core, "out": str(out), "master": str(master)}, folder / f"job-{beat}.json", log)
     used, note = spec["template"], None
+    if result is None and spec["template"] == "figure_diagram" and spec["data"].get("image"):
+        # A figure whose diagram cannot be drawn is shown as the article's own image, framed (Rev 6.1 §4.7).
+        note = f"the diagram of Figure {spec['data'].get('figure')} could not be drawn ({error}); the article's figure is shown framed"
+        log.warning("%s: %s", beat, note)
+        frame = {**core, "template": "figure_frame", "out": str(out), "master": str(master),
+                 "data": {"text": spec["data"].get("caption", ""), "image": spec["data"]["image"], "tag": spec["data"].get("tag", "")}}
+        result, error = run_worker(frame, folder / f"job-{beat}.json", log)
+        used = "figure_frame"
     if result is None:
         # A beat that cannot be drawn becomes a labelled placeholder (never a hole, never improvised).
         note = f"{spec['template']} could not be rendered ({error})"
@@ -223,7 +242,10 @@ def report(job, ctx, log):
     if any(c["template"] == "photo_frame" for c in clips):
         flags.append("Photo frames show an empty frame until a licensed image is recorded in assets.csv (licence gate).")
     if any(c["template"] == "document_highlight" for c in clips):
-        flags.append("Document highlights are drawn pages, not captures of the real documents (see SB-05).")
+        flags.append("Document highlights are drawn pages that show the article's own quotations, not captures of the real documents.")
+    for c in clips:
+        if c["template"] == "figure_frame":
+            flags.append(f"{c['beat']}: one of the article's figures is shown as the original image in a frame, not redrawn.")
     if not ctx.get("vis_sheet"):
         flags.append("The contact sheet could not be built.")
     video_s = sum(c["seconds"] for c in clips)

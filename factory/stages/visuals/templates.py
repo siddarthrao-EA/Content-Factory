@@ -1,4 +1,4 @@
-"""The 20 DataDomine templates (Rev 5 §9.3), all drawn in Manim. One class per template.
+"""The 23 DataDomine templates (Rev 6 §6.6, Rev 6.1 §4.6 to 4.8), all drawn in Manim. One class per template.
 
 Each takes the beat's content (title, text, items), spreads its steps over the beat's duration and
 holds its last frame. Style comes from the theme; nothing here knows about a particular episode.
@@ -38,7 +38,11 @@ class ArchitectureEvolve(Beat):
             x = M + i * (bw + gap)
             b = self.box(x, y, bw, bh, self.th.accent)
             num = self.place(self.text(f"{i + 1:02d}", 24, self.th.accent, weight="semibold"), x + 28, y + 44, "left")
-            txt = self.place(self.para(item, 34 if n <= 4 else 28, bw - 56, max_lines=7), x + 28, y + 86, "topleft")
+            if n <= 3:      # few stages: large type, centred in the box, so the text fills it (Rev 6.1 VZ-02)
+                txt = self.para(item, 50 if n <= 2 else 42, bw - 100, max_lines=5)
+                self.place(txt, x + 50, y + bh / 2 + 14, "left")
+            else:
+                txt = self.place(self.para(item, 34 if n <= 4 else 28, bw - 56, max_lines=7), x + 28, y + 86, "topleft")
             self.until(t)
             anims = [Create(b), FadeIn(num), FadeIn(txt, shift=UP * 0.08)]
             if prev is not None:
@@ -100,6 +104,8 @@ class BarChart(Beat):
         self.open_with(head)
         rows = [split_pair(x) for x in (self.items[:6] or ["…"])]
         values = [number_in(v) for _, v in rows]
+        if sum(v is not None for v in values) < 2:        # a chart of nothing is never drawn (Rev 6.1 VZ-04)
+            raise SystemExit("bar_chart needs at least two items with a real number")
         biggest = max([v for v in values if v] or [1.0])
         n = len(rows)
         x_bar, max_bar = M + 470, CONTENT_W - 470 - 300
@@ -154,6 +160,8 @@ class CostAccumulator(Beat):
         head, bottom = self.heading()
         self.open_with(head)
         rows = [split_pair(x) for x in (self.items[:5] or ["…"])]
+        if sum(number_in(a) is not None for _, a in rows) < 2:        # Rev 6.1 VZ-04
+            raise SystemExit("cost_accumulator needs at least two amounts with a real number")
         n = len(rows)
         step = min(180, (H - 170 - bottom - 60) / n)
         top = self.centred(bottom, (n - 1) * step)
@@ -352,25 +360,211 @@ class ChapterCard(Beat):
 
 
 class SourceCard(Beat):
-    """The sources, as a numbered list (two columns when there are many)."""
+    """Sources as a numbered list: one column, at most seven to a card, large enough to read (Rev 6.1 VZ-01).
+    `first` is the number of the card's first source, so numbering runs on across cards."""
 
     def build(self):
-        self.d.setdefault("title", "Sources")
+        if not self.title:
+            self.d["title"] = "Sources"
         head, bottom = self.heading(y=130)
         self.open_with(head)
-        items = self.items[:16] or ["No sources recorded."]
-        per = 8 if len(items) > 8 else len(items)
-        cols = 2 if len(items) > 8 else 1
-        cw = CONTENT_W / cols - (40 if cols == 2 else 0)
-        step = min(96, (H - 110 - bottom - 50) / per)
+        items = self.items[:8] or ["No sources recorded."]
+        first = int(self.d.get("first") or 1)
+        step = min(112, (H - 120 - bottom - 40) / len(items))
+        px = 31 if len(items) <= 7 else 27
         rows = []
         for i, item in enumerate(items):
-            x = M + (i // per) * (cw + 80)
-            y = bottom + 70 + (i % per) * step
-            num = self.place(self.text(f"{i + 1}", 24, self.th.accent, weight="semibold"), x, y, "left")
-            txt = self.place(self.para(item, 24, cw - 60, max_lines=2), x + 50, y, "left")
+            y = bottom + 78 + i * step
+            num = self.place(self.text(f"{first + i}", px, self.th.accent, weight="semibold"), M, y, "left")
+            txt = self.place(self.para(item, px, CONTENT_W - 90, max_lines=2), M + 80, y, "left")
             rows.append(VGroup(num, txt))
         self.go(min(1.6, self.T * 0.4), LaggedStart(*[FadeIn(r, shift=UP * 0.06) for r in rows], lag_ratio=0.25))
+
+
+class EventCard(Beat):
+    """One dated event: the date large, and one line saying who did what (Rev 6.1 SB-01)."""
+
+    def build(self):
+        date = self.text(self.body or "…", 190, serif=True, weight="medium")
+        if date.width > (CONTENT_W - 40) / U:
+            date.scale_to_fit_width((CONTENT_W - 40) / U)
+        self.place(date, M, 430, "left")
+        top = 430 - date.height * U / 2
+        bar = self.rule(M, top - 46, M + 110, top - 46, self.th.accent, 7)
+        what = self.place(self.para(self.title, 52, CONTENT_W - 80, serif=True, max_lines=3), M, 430 + date.height * U / 2 + 70, "topleft")
+        self.open_with(rt=0.3)
+        self.go(0.35, Create(bar))
+        self.go(0.6, FadeIn(date, shift=UP * 0.12))
+        self.go(0.6, FadeIn(what, shift=UP * 0.08))
+
+
+class FigureFrame(Beat):
+    """One of the article's own figures, fitted on the channel's base colour with its caption. The fallback
+    when a figure's diagram description fails its checks: never a placeholder (Rev 6.1 §4.7)."""
+
+    def build(self):
+        image = self.d.get("image")
+        if not image:
+            raise SystemExit("figure_frame needs the figure's image file")
+        caption = self.body or self.title
+        top, bottom = 70, H - (230 if caption else 130)
+        pic = ImageMobject(image)
+        pic.scale(min(CONTENT_W / U / pic.width, (bottom - top) / U / pic.height))
+        pic.move_to(P(W / 2, (top + bottom) / 2))
+        w, h = pic.width * U, pic.height * U
+        frame = self.box(W / 2 - w / 2 - 3, (top + bottom) / 2 - h / 2 - 3, w + 6, h + 6, self.th.slate, r=4, width=2.5)
+        parts = [FadeIn(pic), Create(frame)]
+        if caption:
+            cap = self.para(caption, 28, CONTENT_W - 60, self.th.slate, max_lines=2)
+            parts.append(FadeIn(self.place(cap, M, bottom + 62, "left")))
+        self.open_with(rt=0.3)
+        self.go(0.7, *parts)
+
+
+class FigureDiagram(Beat):
+    """One of the article's figures, redrawn from a description and built up in stages (Rev 6.1 §4.7).
+
+    data["diagram"]: zones side by side, boxes inside zones or outside them, arrows, and a boundary line
+    between two zones that can carry a gate. data["stages"]: [{"at": seconds, "show": [ids]}]: each stage
+    appears when its sentence is spoken, and the newest part carries the accent colour. The layout is
+    fixed so that any description within the limits fits the screen."""
+
+    ZONE_TOP, ZONE_H, OUT_Y, OUT_H = 235, 480, 800, 92
+
+    def build(self):
+        d = self.d.get("diagram") or {}
+        zones, boxes = list(d.get("zones", []))[:3], list(d.get("boxes", []))
+        if not zones and len(boxes) < 2:
+            raise SystemExit("figure_diagram needs at least one zone or two boxes")
+        self.d["title"] = d.get("title") or self.title
+        head, _ = self.heading(y=118)
+        self.open_with(head)
+        between = (d.get("boundary") or {}).get("between") or []
+        gate = (d.get("boundary") or {}).get("gate") or ""
+        zid = [z["id"] for z in zones]
+        cut = zid.index(between[0]) if len(between) == 2 and between[0] in zid else None     # the boundary follows this zone
+        rect, parts = {}, {}                                   # id -> (x, y, w, h);  id -> (lines, texts)
+
+        # ---- zones
+        gaps = [150 if cut == i else 60 for i in range(len(zones) - 1)]
+        zw = (CONTENT_W - sum(gaps)) / max(1, len(zones))
+        x = M
+        for i, z in enumerate(zones):
+            rect[z["id"]] = (x, self.ZONE_TOP, zw, self.ZONE_H)
+            frame = self.box(x, self.ZONE_TOP, zw, self.ZONE_H, self.fg, r=14, width=3.5)
+            label = self.place(self.para(z["label"].upper(), 25, zw - 60, weight="semibold", centre=True, max_lines=2), x + zw / 2, self.ZONE_TOP + 52)
+            texts = [label]
+            if z.get("note"):
+                texts.append(self.place(self.para(z["note"], 27, zw - 70, self.th.slate, centre=True, max_lines=2), x + zw / 2, self.ZONE_TOP + 122))
+            parts[z["id"]] = ([frame], texts)
+            inside = [b for b in boxes if b.get("zone") == z["id"]][:3]
+            bh, bw, gap = 76, zw - 90, 30
+            y0 = self.ZONE_TOP + 172 + max(0, (self.ZONE_H - 190 - len(inside) * bh - (len(inside) - 1) * gap) / 2)
+            for k, b in enumerate(inside):
+                by = y0 + k * (bh + gap)
+                rect[b["id"]] = (x + 45, by, bw, bh)
+                parts[b["id"]] = ([self.box(x + 45, by, bw, bh, self.fg, r=10, width=3)],
+                                  [self.place(self.para(b["label"], 30, bw - 40, centre=True, max_lines=2), x + zw / 2, by + bh / 2)])
+            if i < len(gaps):
+                x += zw + gaps[i]
+
+        # ---- the boundary, with its gate
+        if cut is not None:
+            bx = rect[zid[cut]][0] + zw + 75
+            line = self.rule(bx, self.ZONE_TOP - 34, bx, self.ZONE_TOP + self.ZONE_H + 34, self.fg, 5)
+            lines, texts = [line], []
+            if gate:
+                gw, gh, gy = 132, 150, self.ZONE_TOP + self.ZONE_H / 2 - 75
+                lines.append(self.box(bx - gw / 2, gy, gw, gh, self.fg, r=12, width=4, fill=self.bg))
+                texts.append(self.place(self.para(gate.upper(), 23, gw - 22, weight="semibold", centre=True, max_lines=3), bx, gy + gh / 2))
+            rect["boundary"] = (bx - 66, self.ZONE_TOP + self.ZONE_H / 2 - 75, 132, 150)
+            parts["boundary"] = (lines, texts)
+
+        # ---- parts that stand outside the zones: a row underneath, each under what it connects to
+        arrows = [a for a in d.get("arrows", []) if a.get("from") != a.get("to")]
+        outside = [b for b in boxes if not b.get("zone") or b["zone"] not in zid][:4]
+        if not zones:
+            outside = boxes[:4]
+        ow = min(360, (CONTENT_W - (len(outside) - 1) * 40) / max(1, len(outside)))
+        oy = self.OUT_Y if zones else 430
+
+        def partner_x(b):
+            for a in arrows:
+                other = a["to"] if a["from"] == b["id"] else a["from"] if a["to"] == b["id"] else None
+                if other in rect:
+                    r = rect[other]
+                    return r[0] + r[2] / 2
+            return None
+        want = [partner_x(b) for b in outside]
+        spread = [M + ow / 2 + i * (CONTENT_W - ow) / max(1, len(outside) - 1) if len(outside) > 1 else W / 2 for i in range(len(outside))]
+        centres = sorted(zip([w if w is not None else s for w, s in zip(want, spread)], range(len(outside))))
+        placed, last = {}, M - 40
+        for cx, i in centres:                                   # left to right, never overlapping, never off the screen
+            left = max(cx - ow / 2, last + 40)
+            placed[i] = left
+            last = left + ow
+        over = last - (W - M)
+        if over > 0:
+            for i in placed:
+                placed[i] = max(M, placed[i] - over)
+            keys = [i for _, i in centres]
+            for a, b_ in zip(keys, keys[1:]):
+                placed[b_] = max(placed[b_], placed[a] + ow + 40)
+        for i, b in enumerate(outside):
+            rect[b["id"]] = (placed[i], oy, ow, self.OUT_H)
+            parts[b["id"]] = ([self.box(placed[i], oy, ow, self.OUT_H, self.fg, r=46, width=3)],
+                              [self.place(self.para(b["label"], 30, ow - 50, centre=True, max_lines=2), placed[i] + ow / 2, oy + self.OUT_H / 2)])
+
+        # ---- arrows, edge to edge
+        for a in arrows:
+            if a["from"] not in rect or a["to"] not in rect:
+                continue
+            (x1, y1, w1, h1), (x2, y2, w2, h2) = rect[a["from"]], rect[a["to"]]
+            lo, hi = max(x1, x2), min(x1 + w1, x2 + w2)
+            if hi - lo > 40:                                    # one above the other: a vertical arrow
+                ax = (lo + hi) / 2
+                p, q = ((ax, y1), (ax, y2 + h2)) if y1 > y2 else ((ax, y1 + h1), (ax, y2))
+                label_at, anchor = (ax + 16, (p[1] + q[1]) / 2), "left"
+            else:                                               # side by side: a horizontal arrow, low enough to clear a gate
+                top, bot = max(y1, y2), min(y1 + h1, y2 + h2)
+                ay = (top + bot) / 2 if bot - top > 30 else (y1 + h1 / 2 + y2 + h2 / 2) / 2
+                if a["from"] in zid and a["to"] in zid:
+                    ay = self.ZONE_TOP + self.ZONE_H - 44
+                p, q = ((x1 + w1, ay), (x2, ay)) if x1 < x2 else ((x1, ay), (x2 + w2, ay))
+                if bot - top <= 30:
+                    p, q = (p[0], y1 + h1 / 2), (q[0], y2 + h2 / 2)
+                label_at, anchor = ((p[0] + q[0]) / 2, min(p[1], q[1]) - 22), "centre"
+            texts = []
+            if a.get("label"):
+                texts.append(self.place(self.para(a["label"], 23, 300, self.th.slate, centre=(anchor == "centre"), max_lines=2), *label_at, anchor))
+            parts[f"{a['from']}>{a['to']}"] = ([self.arrow(*p, *q, self.fg, 3.5)], texts)
+
+        # ---- stages: each appears with its sentence; the newest carries the accent
+        stages = [s for s in (self.d.get("stages") or []) if any(k in parts for k in s.get("show", []))]
+        shown = {k for s in stages for k in s["show"]}
+        rest = [k for k in parts if k not in shown]
+        if not stages:
+            stages = [{"at": 0.0, "show": rest}]
+        elif rest:
+            stages[-1] = {**stages[-1], "show": list(stages[-1]["show"]) + rest}
+        newest = []
+        for i, st in enumerate(stages):
+            self.until(max(0.7 if i == 0 else 0.0, float(st.get("at") or 0.0)))
+            anims = [(m.animate.set_color(self.fg) if arrow else m.animate.set_stroke(color=self.fg)) for m, arrow in newest]
+            newest = []
+            for k in st["show"]:
+                if k not in parts:
+                    continue
+                lines, texts = parts.pop(k)
+                for m in lines:
+                    m.set_stroke(color=self.th.accent)
+                    if k.count(">"):
+                        m.set_color(self.th.accent)
+                    anims.append(Create(m))
+                    newest.append((m, bool(k.count(">"))))
+                anims += [FadeIn(t, shift=UP * 0.06) for t in texts]
+            if anims:
+                self.go(0.7, *anims)
 
 
 class PlaceholderCard(Beat):
@@ -446,6 +640,7 @@ TEMPLATES = {
     "big_number": BigNumber, "kinetic_text": KineticText, "thesis_card": ThesisCard, "quote_card": QuoteCard,
     "document_highlight": DocumentHighlight, "photo_frame": PhotoFrame, "role_triptych": RoleTriptych,
     "provenance_tag": ProvenanceTag, "chapter_card": ChapterCard, "source_card": SourceCard,
+    "event_card": EventCard, "figure_diagram": FigureDiagram, "figure_frame": FigureFrame,
     "placeholder_card": PlaceholderCard, "sponsor_card": SponsorCard, "end_screen": EndScreen,
     "brand_intro_outro": BrandIntroOutro,
 }

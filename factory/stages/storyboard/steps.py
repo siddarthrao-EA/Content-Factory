@@ -10,9 +10,12 @@ from pathlib import Path
 from ... import config, ollama
 from ...gitsave import save as git_save
 from ...runner.core import StopRun
+from ...textfix import british, british_problems, fix_strings, source_dashes, tidy_all
+from ..ingest.common import norm
 from ..intake.common import channel_repo, read_yaml, write_yaml
-from ..script.common import DASHES, IZE, IZE_OK, US_SPELL, fact_numbers, numbers_in
+from ..script.common import DASHES, ROLES, fact_numbers, numbers_in
 from ..voice.spoken import spoken as to_spoken
+from . import figures as fig
 
 PROMPTS = Path(__file__).parent / "prompts"
 NEEDED = "template_needed"
@@ -38,8 +41,10 @@ def load_menu(channel) -> dict:
     m = read_yaml(p)
     problems = []
     for name, t in (m.get("templates") or {}).items():
-        if t.get("pick") not in ("model", "python"):
-            problems.append(f"{name}: pick must be model or python")
+        if t.get("pick") is False:                 # YAML reads a bare `off` as "false"
+            t["pick"] = "off"
+        if t.get("pick") not in ("model", "python", "off"):
+            problems.append(f"{name}: pick must be model, python or off")
         if t.get("pick") == "model":
             for k in ("use", "needs", "title", "text", "items"):
                 if k not in t:
@@ -78,8 +83,72 @@ def menu(job, ctx, log):
     voice = load(ctx, "voice.json")
     ctx["sb_sections"] = [s["n"] for s in voice["sections"]]
     ctx["sb_beats"] = {}
+    ctx["sb_figures"] = {}
+    ctx["sb_diagrams"] = []
     log.info("Menu loaded: %d templates the model may pick, %d placed by the engine; %d sections to plan",
              len(pickable(m)), len(m["templates"]) - len(pickable(m)), len(ctx["sb_sections"]))
+
+
+def chapter_names(script) -> dict:
+    """Section number -> the name a viewer sees (Rev 6.1 S-15); the working name if the plan has none."""
+    return {s["n"]: (s.get("chapter") or s["name"]) for s in script["sections"]}
+
+
+def figures(job, ctx, log):
+    """Python gives each of the article's figures its place in the narration (no model call)."""
+    m = load_menu(job.info["channel"])
+    found, flags = fig.assign(episode(ctx), load(ctx, "ingest.json"), load(ctx, "intake.json"), load(ctx, "script.json"),
+                              load(ctx, "voice.json"), m.get("figure_max_s", 60))
+    ctx["sb_figures"] = found
+    ctx["sb_figure_flags"] = flags
+    ctx["sb_diagrams"] = [k for k, v in found.items() if not v["chart"]]       # one model request each
+    for k, v in found.items():
+        log.info("Figure %s: %s, article section %s, sentences %s to %s", k, "chart (for the planner)" if v["chart"] else "diagram",
+                 v["article_section"], v["sentences"][0], v["sentences"][-1])
+
+
+def _linked(sent_ids, by_id, facts, analysis):
+    out = []
+    for sid in sent_ids:
+        s = by_id.get(sid, {})
+        ids = s.get("facts", []) + s.get("analysis", [])
+        out += [facts[x] for x in ids if x in facts] + [analysis[x] for x in ids if x in analysis]
+    return out
+
+
+def diagram(job, ctx, log, number):
+    """One request: the figure described as zones, boxes, arrows and stages. Python checks every label
+    against the figure's reading and the facts; if it still fails, the beat shows the article's own figure."""
+    script, voice, ing = load(ctx, "script.json"), load(ctx, "voice.json"), load(ctx, "ingest.json")
+    facts = {f["id"]: f for f in ing["facts"]}
+    analysis = {a["id"]: a for a in ing["analysis"]}
+    by_id = {s["id"]: s for s in script["sentences"]}
+    times = _timed(voice)
+    f = ctx["sb_figures"][str(number)]
+    image = next(i for i in ing["images"] if i.get("figure") == f["figure"])
+    r = image["reading"]
+    ids = f["sentences"]
+    linked = _linked(ids, by_id, facts, analysis)
+    said = " ".join(by_id[s]["text"] for s in ids)
+    used = list(dict.fromkeys(x for s in ids for x in by_id[s].get("facts", []) + by_id[s].get("analysis", [])))
+    both = {**facts, **analysis}
+    task = prompt("diagram", caption=fig.clean_caption(f["caption"]) or "(none)",
+                  labels="; ".join(str(x) for x in r.get("labels", [])) or "(none)",
+                  marks="; ".join(f"{x['mark']} on {x['where']}: {x['meaning']}" for x in r.get("marks", [])) or "(none)",
+                  connections="; ".join(f"{x['from']} to {x['to']}" + (f" ({x['label']})" if x.get("label") else "") for x in r.get("connections", [])) or "(none drawn)",
+                  summary=r.get("summary", ""),
+                  sentences="\n".join(f"{s} ({times[s][2]:.1f} s): {to_spoken(by_id[s]['text'])}" for s in ids),
+                  facts="\n".join(f"{x}: {' '.join(both[x]['statement'].split())[:170]}" for x in used if x in both) or "(none)")
+    answer, problems = _call(ctx, f"storyboard-diagram-{number}", "", task, fig.DIAGRAM, log,
+                             check=lambda d: fig.check_diagram(d, image, linked, said), fix=lambda d: fig.fix_diagram(d, ids))
+    if answer is None or problems:
+        f["fallback"] = "; ".join((problems or ["no usable answer"])[:3])
+        f.pop("diagram", None)
+        log.warning("Figure %s: the diagram description failed its checks; the article's figure will be shown framed", number)
+    else:
+        f["diagram"] = answer
+        f.pop("fallback", None)
+    ctx["sb_figures"][str(number)] = f
 
 
 def _schema(menu):
@@ -105,17 +174,60 @@ def _text_problems(text):
     out = []
     if DASHES.search(text):
         out.append(f'"{text[:40]}" uses a dash')
-    for us, uk in US_SPELL.items():
-        if re.search(rf"\b{us}", text, re.I):
-            out.append(f'"{us}" should be "{uk}" (British spelling)')
-    for m in IZE.finditer(text):
-        if m.group(1).lower() not in IZE_OK:
-            out.append(f'"{m.group(0)}" should use -ise (British spelling)')
-    return out
+    return out + british_problems(text)
 
 
-def check_beat(b, menu, times, linked):
-    """Problems for one beat (content and timing). `linked` = facts and analysis of its sentences."""
+NUMBERING = re.compile(r"^\s*\(?\d{1,2}[.):]\s+")                                          # "1. " at the start of an item
+ORDINAL = re.compile(r"\b(component|step|stage|question|condition|part|phase|option|point|no\.?|number)\s+\d{1,2}\b", re.I)
+
+
+def shown_numbers(b):
+    """Numbers a beat puts on screen as figures. List numbering ("1.", "2.") and ordinals ("Component 1")
+    are not figures (Rev 6.1 SB-02)."""
+    parts = [b["title"], b["text"]] + [NUMBERING.sub("", x) for x in b["items"]]
+    return numbers_in(ORDINAL.sub(" ", " | ".join(parts)), raw=True)
+
+
+SMALL = {w: float(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+                                           "fifteen sixteen seventeen eighteen nineteen twenty".split())}
+SMALL.update({w: float(n) for w, n in zip("thirty forty fifty sixty seventy eighty ninety".split(), range(30, 100, 10))})
+
+
+def word_numbers(text) -> set:
+    """Small numbers written as words ("three to six months"), so the screen may show them as digits."""
+    return {SMALL[w] for w in re.findall(r"[a-z]+", text.lower()) if w in SMALL}
+
+
+def quotations(linked):
+    """Passages a beat may show word for word (Rev 6.1 SB-05): the quote of a fact that is itself a
+    quotation, and anything the article puts inside quotation marks in a linked fact's passage."""
+    out = []
+    for f in linked:
+        q = f.get("quote", "")
+        if f.get("kind") == "quotation" and q:
+            out.append(q)
+        out += [m for m in re.findall(r"[“\"]([^“”\"]{20,})[”\"]", q)]
+    return list(dict.fromkeys(" ".join(x.split()) for x in out))
+
+
+def _unit(value):
+    """What a bar's value is measured in, for the one-unit rule (SB-08)."""
+    v = value.lower()
+    if "%" in v or "percent" in v:
+        return "percent"
+    for sign, name in (("€", "euros"), ("$", "dollars"), ("£", "pounds")):
+        if sign in v or name[:-1] in v:
+            return name
+    return "number"
+
+
+def check_beat(b, menu, times, linked, said=""):
+    """Problems for one beat. `linked` = facts and analysis of its sentences; `said` = the sentences themselves.
+
+    Three kinds, told apart by their first word:
+      "timing:"  under the minimum length: worth a retry, and the visual is kept.
+      "hold:"    more than hold_over past the template's hold time: a flag only, never a retry (SB-04).
+      anything else is a content problem: a retry, then a placeholder."""
     out, label = [], f"beat {b['sentences'][0]}" if b["sentences"] else "a beat"
     dur = sum(times[s][2] for s in b["sentences"] if s in times)
     if dur < menu["min_beat_s"]:
@@ -125,32 +237,65 @@ def check_beat(b, menu, times, linked):
             out.append(f"{label}: template_needed must say in text what should be shown")
         return out
     t = pickable(menu)[b["template"]]
+    name = b["template"]
     for k in ("title", "text"):
         rule, limit = t[k]
         val = b[k].strip()
         if rule == "required" and not val:
-            out.append(f"{label}: {b['template']} needs a {k}")
+            out.append(f"{label}: {name} needs a {k}")
         if rule == "none" and val:
-            out.append(f"{label}: {b['template']} has no {k}; leave it empty")
+            out.append(f"{label}: {name} has no {k}; leave it empty")
         if val and limit and len(val) > limit:
-            out.append(f"{label}: the {k} is {len(val)} characters; {b['template']} allows {limit}")
+            out.append(f"{label}: the {k} is {len(val)} characters; {name} allows {limit}")
     lo, hi = t["items"]
-    n = len([x for x in b["items"] if x.strip()])
+    items = [x for x in b["items"] if x.strip()]
+    n = len(items)
     if not lo <= n <= hi:
-        out.append(f"{label}: {b['template']} needs {lo}" + (f" to {hi}" if hi != lo else "") + f" items, not {n}")
+        hint = "; for one dated event use event_card" if name == "timeline" and n == 1 else ""
+        out.append(f"{label}: {name} needs {lo}" + (f" to {hi}" if hi != lo else "") + f" items, not {n}{hint}")
     hold = n * menu["per_item_s"] if hi else t["max_s"]
-    if n >= lo and dur > hold + 1:
-        fix = "add items or split the beat" if hi else "use a template with items or split the beat"
-        out.append(f"timing: {label} lasts {dur:.0f} s but {b['template']} can hold about {hold} s here; {fix}")
-    shown = " | ".join([b["title"], b["text"]] + b["items"])
-    known = fact_numbers(linked)
-    for num, raw in numbers_in(shown, raw=True):
+    if n >= lo and dur > hold * (1 + menu.get("hold_over", 0.25)):
+        out.append(f"hold: {label} lasts {dur:.0f} s; {name} holds about {hold} s here")
+    # SB-03: a number is fine on screen if the narrator says it in this beat, or it is in the beat's facts.
+    known = fact_numbers(linked + [{"statement": said, "quote": to_spoken(said)}])
+    known |= word_numbers(said + " " + " ".join(x.get("statement", "") + " " + x.get("quote", "") for x in linked))
+    for num, raw in shown_numbers(b):
         if round(num, 6) not in known:
-            out.append(f'{label} shows "{raw}", which is not in the facts of its sentences')
-    return out + _text_problems(shown)
+            out.append(f'{label} shows "{raw}", which is neither said in its sentences nor in their facts')
+    # SB-05: these two show only words the article quotes.
+    if name in ("quote_card", "document_highlight"):
+        want = norm(b["text"]).strip(' ."\'')
+        if not any(want and want in norm(q) for q in quotations(linked)):
+            out.append(f"{label}: {name} may only show a quotation listed for the section, copied word for word; "
+                       "use another template for this beat")
+    # SB-08: every bar, amount or dated item carries a number; bars share one unit.
+    if name in ("bar_chart", "cost_accumulator", "timeline") and lo <= n <= hi:
+        side = (lambda x: x.partition(":")[0]) if name == "timeline" else (lambda x: x.partition(":")[2])
+        bare = [x for x in items if not numbers_in(side(x))]
+        if bare:
+            what = "a date before the colon" if name == "timeline" else "a number after the colon"
+            out.append(f'{label}: every {name} item needs {what}, taken from the facts ("{bare[0][:40]}" has none)')
+        elif name == "bar_chart" and len({_unit(side(x)) for x in items}) > 1:
+            out.append(f"{label}: the bars of one chart must all measure the same thing in the same unit")
+    # VZ-05: the triptych is for the three roles only.
+    if name == "role_triptych" and n == 3:
+        heads = [x.partition(":")[0] for x in items]
+        if not all(sum(r.split()[-1].lower() in h.lower() for h in heads) == 1 for r in ROLES):
+            out.append(f"{label}: role_triptych is only for the Architect, the Engineer and the Principal, one item each; "
+                       "use concept_diagram for other three-part content")
+    return out + _text_problems(" | ".join([b["title"], b["text"]] + b["items"]))
 
 
-def _call(ctx, piece, prefix_text, task, schema, log, check):
+def retry_worthy(problems):
+    return [p for p in problems if not p.startswith("hold:")]
+
+
+def soft(problem):
+    """Timing and hold problems keep the visual; everything else makes a placeholder."""
+    return problem.startswith(("timing:", "hold:"))
+
+
+def _call(ctx, piece, prefix_text, task, schema, log, check, fix=None):
     system = prompt("system")
     note, best, problems, stats_all = "", None, ["no usable answer"], []
     for attempt in range(1, config.MODEL_RETRIES + 2):
@@ -162,14 +307,26 @@ def _call(ctx, piece, prefix_text, task, schema, log, check):
             stats_all.append(e.stats)
             reason = str(e)
         else:
+            tidy_all(answer)                         # X-01
+            if fix:
+                fix(answer)                          # Python's own repairs come before any check
             best, problems = answer, check(answer)
             if not problems:
                 break
             reason = "; ".join(problems[:6])
         log.warning("%s: attempt %d needs another pass: %s", piece, attempt, reason)
-        note = f"\n\nYour previous answer could not be used as it was: {reason}. Plan the section again, fixing exactly these points."
+        note = f"\n\nYour previous answer could not be used as it was: {reason}. Answer again, fixing exactly these points."
     ctx.data.setdefault("model_calls", {})[piece] = {"attempts": stats_all, "problems": problems}
     return best, problems
+
+
+def _figure_beat(f, ctx):
+    """The timeline beat for one of the article's figures: the redrawn diagram, or the framed original."""
+    d = f.get("diagram")
+    return {"sentences": f["sentences"], "template": "figure_diagram" if d else "figure_frame",
+            "title": d["title"] if d else fig.clean_caption(f["caption"]), "text": "", "items": [],
+            "figure": f["figure"], "image": f["file"], "caption": fig.clean_caption(f["caption"]),
+            **({"diagram": d} if d else {"fallback": f.get("fallback", "")}), "problems": []}
 
 
 def beats(job, ctx, log, n):
@@ -180,29 +337,46 @@ def beats(job, ctx, log, n):
     analysis = {a["id"]: a for a in ing["analysis"]}
     by_id = {s["id"]: s for s in script["sentences"]}
     times = _timed(voice)
-    ids = [r["id"] for r in voice["sentences"] if r["section"] == n]
-    name = next((s["name"] for s in voice["sections"] if s["n"] == n), "")
+    all_ids = [r["id"] for r in voice["sentences"] if r["section"] == n]
+    name = chapter_names(script).get(n) or next((s["name"] for s in voice["sections"] if s["n"] == n), "")
+    # Sentences one of the article's figures already covers are not planned again (Rev 6.1 §4.7).
+    figs = [f for f in ctx.get("sb_figures", {}).values() if f["sentences"][0] in all_ids]
+    covered = {s for f in figs if not f["chart"] for s in f["sentences"]}
+    ids = [s for s in all_ids if s not in covered]
+    notes = []
+    for f in sorted(figs, key=lambda f: all_ids.index(f["sentences"][0])):
+        span = f["sentences"][0] + (f" to {f['sentences'][-1]}" if len(f["sentences"]) > 1 else "")
+        if f["chart"]:
+            notes.append(f"- Figure {f['figure']} of the article is a chart and belongs with {span}. Use bar_chart there, with values "
+                         "from the facts only; if the facts do not hold its numbers, plan those sentences another way.")
+        else:
+            notes.append(f"- Figure {f['figure']} of the article is already placed as a diagram over {span}. Those sentences are not "
+                         "in the list below. Do not join a sentence from before them with a sentence from after them.")
 
-    def linked(sent_ids):
-        out = []
-        for sid in sent_ids:
-            s = by_id.get(sid, {})
-            out += [facts[x] for x in s.get("facts", []) if x in facts] + [analysis[x] for x in s.get("analysis", []) if x in analysis]
-            out += [facts[x] for x in s.get("analysis", []) if x in facts] + [analysis[x] for x in s.get("facts", []) if x in analysis]
-        return out
+    linked = lambda sent_ids: _linked(sent_ids, by_id, facts, analysis)
+    said = lambda sent_ids: " ".join(by_id[s]["text"] for s in sent_ids if s in by_id)
 
     lines, used = [], []
     for sid in ids:
         s = by_id[sid]
-        hint = (s.get("visual") or {}).get("see", "")
-        lines.append(f"{sid} ({times[sid][2]:.1f} s): {to_spoken(s['text'])}  [hint: {hint[:110]}]")
+        v = s.get("visual") or {}
+        hint = f"{v['show']}: {v.get('what', '')}" if v.get("show") else v.get("see", "")       # S-11 (older scripts: free text)
+        lines.append(f"{sid} ({times[sid][2]:.1f} s): {to_spoken(s['text'])}  [hint: {hint.strip(' :')[:110] or 'none'}]")
         for x in s.get("facts", []) + s.get("analysis", []):
             if x not in used:
                 used.append(x)
     both = {**facts, **analysis}
     fact_lines = "\n".join(f"{x}: {' '.join(both[x]['statement'].split())[:170]}" for x in used if x in both) or "(none)"
+    quotes = quotations(linked(ids))
     task = prompt("beats", n=n, name=name, min_s=m["min_beat_s"], per_item=m["per_item_s"], max_row=m["max_in_a_row"],
-                  sentences="\n".join(lines), facts=fact_lines)
+                  sentences="\n".join(lines), facts=fact_lines, figures="\n".join(notes) or "(none in this section)",
+                  quotes="\n".join(f'- "{q}"' for q in quotes) or "(none: do not use quote_card or document_highlight in this section)")
+
+    def fix(a):
+        for b in a["beats"]:
+            fix_strings(b, british, skip=("sentences", "template"))
+            b["sentences"] = [x for s in b["sentences"] for x in re.findall(r"S\d{2}-\d{2}", s)]
+            b["items"] = [x for x in b["items"] if x.strip()]
 
     def check(a):
         out = []
@@ -210,30 +384,46 @@ def beats(job, ctx, log, n):
         if flat != ids:
             missing = [s for s in ids if s not in flat]
             extra = [s for s in flat if s not in ids]
-            out.append("every sentence must be used exactly once, in order"
+            out.append("every sentence in the list must be used exactly once, in order"
                        + (f"; missing: {', '.join(missing[:6])}" if missing else "")
-                       + (f"; not in this section: {', '.join(extra[:6])}" if extra else "")
+                       + (f"; not in the list: {', '.join(extra[:6])}" if extra else "")
                        + ("" if missing or extra else "; the order or grouping is wrong"))
             return out
         run = 1
         for i, b in enumerate(a["beats"]):
-            out += check_beat(b, m, times, linked(b["sentences"]))
+            where = [all_ids.index(s) for s in b["sentences"]]
+            if where and where[-1] - where[0] != len(where) - 1:
+                out.append(f"beat {b['sentences'][0]} joins sentences from both sides of a figure; split it there")
+            out += retry_worthy(check_beat(b, m, times, linked(b["sentences"]), said(b["sentences"])))
             run = run + 1 if i and b["template"] == a["beats"][i - 1]["template"] else 1
             if run == m["max_in_a_row"] + 1:
                 out.append(f"{b['template']} is used more than {m['max_in_a_row']} times in a row")
         return out
 
-    answer, problems = _call(ctx, f"storyboard-beats-{n:02d}", menu_text(m), task, _schema(m), log, check)
+    if ids:
+        answer, problems = _call(ctx, f"storyboard-beats-{n:02d}", menu_text(m), task, _schema(m), log, check, fix=fix)
+    else:
+        answer, problems = {"music_mood": "", "beats": []}, []          # a figure covers the whole section
     flat = [s for b in (answer or {}).get("beats", []) for s in b["sentences"]]
     if answer is None or flat != ids:
-        # No usable plan: one placeholder beat for the whole section, never improvised (Rev 3 rule).
-        answer = {"music_mood": "", "beats": [{"sentences": ids, "template": NEEDED, "title": "", "items": [],
-                                              "text": "The planner could not produce a valid plan for this section."}]}
+        # No usable plan: placeholder beats for the section, never improvised (Rev 3 rule).
+        answer = {"music_mood": "", "beats": []}
+        group = []
+        for s in ids + [None]:
+            if s is None or (group and all_ids.index(s) != all_ids.index(group[-1]) + 1):
+                answer["beats"].append({"sentences": group, "template": NEEDED, "title": "", "items": [],
+                                        "text": "The planner could not produce a valid plan for this section."})
+                group = []
+            if s:
+                group.append(s)
         problems = problems or ["no valid plan"]
     for b in answer["beats"]:
-        b["problems"] = check_beat(b, m, times, linked(b["sentences"]))
-    ctx["sb_beats"][str(n)] = {"name": name, "music_mood": answer.get("music_mood", ""), "beats": answer["beats"], "problems": problems}
-    log.info("Section %d: %d beats", n, len(answer["beats"]))
+        b["problems"] = check_beat(b, m, times, linked(b["sentences"]), said(b["sentences"]))
+    merged = answer["beats"] + [_figure_beat(f, ctx) for f in figs if not f["chart"]]
+    merged.sort(key=lambda b: all_ids.index(b["sentences"][0]))
+    ctx["sb_beats"][str(n)] = {"name": name, "music_mood": answer.get("music_mood", ""), "beats": merged,
+                               "problems": retry_worthy(problems)}
+    log.info("Section %d: %d beats", n, len(merged))
 
 
 def _source_label(nums, sources):
@@ -255,7 +445,7 @@ def checks(job, ctx, log):
     by_id = {s["id"]: s for s in script["sentences"]}
     vs = {r["id"]: r for r in voice["sentences"]}
     sponsor_after = script.get("sponsor_after")
-    timeline, flags, k = [], [], 0
+    timeline, flags, k = [], list(ctx.get("sb_figure_flags", [])), 0
 
     def add(**b):
         nonlocal k
@@ -268,7 +458,7 @@ def checks(job, ctx, log):
     for n in ctx["sb_sections"]:
         sec = ctx["sb_beats"][str(n)]
         flags += [f"Section {n} ({sec['name']}): still failing a check after 3 attempts: {x}" for x in sec["problems"]
-                  if not x.startswith("timing:")]      # timing problems are listed once, on their beat
+                  if not soft(x)]                      # timing problems are listed once, on their beat
         first = vs[sec["beats"][0]["sentences"][0]]["start"]
         if prev_end is not None:
             if prev_section == sponsor_after:
@@ -298,17 +488,45 @@ def checks(job, ctx, log):
             else:
                 tag = "Analysis" if a_ids else None
             # Content problems make a placeholder; a timing problem keeps the visual and is flagged.
-            failed = any(not p.startswith("timing:") for p in b.get("problems", [])) or b["template"] == NEEDED
+            failed = any(not soft(p) for p in b.get("problems", [])) or b["template"] == NEEDED
+            extra = {}
+            if b.get("figure"):                        # one of the article's figures (Rev 6.1 §4.7)
+                extra = {"figure": b["figure"], "image": b["image"], "caption": b["caption"]}
+                if b.get("diagram"):
+                    extra["diagram"] = b["diagram"]
+                    extra["stages"] = fig.stage_times(b["diagram"], {x: vs[x]["start"] for x in ids}, start)
+                else:
+                    flags.append(f"Figure {b['figure']} is shown as the article's own image, framed: its diagram description "
+                                 f"failed the checks ({b.get('fallback') or 'no usable answer'}).")
             add(template="placeholder_card" if failed else b["template"], placed_by="model", wanted=b["template"],
                 start=round(start, 3), end=round(end, 3), seconds=round(end - start, 3), section=n, sentences=ids,
                 title=b["title"], text=b["text"], items=[x for x in b["items"] if x.strip()], facts=f_ids, analysis=a_ids,
-                provenance_tag=tag, problems=b.get("problems", []))
+                provenance_tag=tag, problems=b.get("problems", []), **extra)
             if b["template"] == NEEDED:
                 flags.append(f"Beat at {ids[0]}: template needed: {b['text'][:140]}")
-            flags += [f"Beat at {ids[0]} ({b['template']}): {p}" for p in b.get("problems", []) if not failed and p.startswith("timing:")]
+            flags += [f"Beat at {ids[0]} ({b['template']}): {p.split(': ', 1)[1]}" for p in b.get("problems", []) if not failed and soft(p)]
             prev_end = vs[ids[-1]]["end"]
         prev_section = n
-    add(template="source_card", placed_by="python", start=None, end=None, seconds=None, section=None, note="Sources, after the narration (added at assembly).")
+    # Source cards: every source behind a beat's facts, in order of first use, at most sources_per_card
+    # to a card so they can be read; more sources make more cards (Rev 6.1 VZ-01).
+    cited = []
+    for b in timeline:
+        for f in b.get("facts", []):
+            for num in facts[f].get("sources", []):
+                if num in sources and num not in cited:
+                    cited.append(num)
+    entries = []
+    for num in cited:
+        text = sources[num]["text"]
+        for u in sources[num].get("urls", []):
+            text = text.replace(u, "")
+        entries.append(source_dashes(" ".join(text.split()).strip(" .,;")))        # X-05
+    per = max(1, int(m.get("sources_per_card", 7)))
+    cards = [entries[i:i + per] for i in range(0, len(entries), per)] or [[]]
+    for i, chunk in enumerate(cards):
+        add(template="source_card", placed_by="python", start=None, end=None, seconds=None, section=None,
+            title="Sources" + (f" ({i + 1} of {len(cards)})" if len(cards) > 1 else ""), items=chunk, first=i * per + 1,
+            note="Sources, after the narration (added at assembly).")
     add(template="end_screen", placed_by="python", start=None, end=None, seconds=None, section=None, note="End screen (added at assembly).")
 
     spoken_ids = [r["id"] for r in voice["sentences"]]
@@ -355,8 +573,17 @@ def lists(job, ctx, log):
         if needs == "facts" and b["template"] in ("bar_chart", "timeline", "cost_accumulator"):
             data.append({"beat": b["beat"], "template": b["template"], "title": b["title"], "items": b["items"], "facts": b["facts"],
                          "complete": not any("not in the facts" in p for p in b["problems"])})
-    figures = [{"figure": im.get("figure"), "file": im["file"], "kind": im.get("kind"), "summary": (im.get("reading") or {}).get("summary", "")}
-               for im in ing.get("images", []) if im.get("figure")]
+    placed = {b["figure"]: b for b in ctx["sb_timeline"] if b.get("figure")}
+    noted = ctx.get("sb_figures", {})
+    figures = []
+    for im in ing.get("images", []):
+        if not im.get("figure"):
+            continue
+        b, f = placed.get(im["figure"]), noted.get(str(im["figure"]))
+        how = (f"{b['beat']}: " + ("redrawn as a staged diagram" if b["template"] == "figure_diagram" else "the article's image, framed")) if b else (
+            f"a chart: pointed out to the planner for {f['sentences'][0]}" if f and f.get("chart") else "not in the video")
+        figures.append({"figure": im.get("figure"), "file": im["file"], "kind": im.get("kind"),
+                        "summary": (im.get("reading") or {}).get("summary", ""), "used": how})
     diagram = [b["beat"] for b in ctx["sb_timeline"] if b["template"] in ("architecture_evolve", "concept_diagram", "process_flow", "bar_chart")]
     ctx["sb_lists"] = {"assets": assets, "data": data, "figures": figures, "diagram_beats": diagram}
     with open(episode(ctx) / "assets.csv", "w", newline="") as f:
@@ -388,8 +615,9 @@ def report(job, ctx, log):
     planned = [b for b in tl if b["placed_by"] == "model"]
     md = [f"# Storyboard: {ctx['episode_id']}", "",
           f"- **Beats:** {len(tl)} ({len(planned)} planned by the model, {len(tl) - len(planned)} cards placed by the engine)",
-          "- **Templates used:** " + ", ".join(f"{k} ×{v}" for k, v in sorted(counts.items(), key=lambda x: -x[1])),
-          f"- **Assets to get:** {len(ls['assets'])} (see `assets.csv`) · **Data-driven visuals:** {len(ls['data'])} · **Figures to re-draw:** {len(ls['figures'])}",
+          "- **Templates used (share of planned beats):** " + ", ".join(
+              f"{k} ×{v} ({v / max(1, len(planned)):.0%})" for k, v in sorted(counts.items(), key=lambda x: -x[1])),
+          f"- **Assets to get:** {len(ls['assets'])} (see `assets.csv`) · **Data-driven visuals:** {len(ls['data'])} · **Figures in the article:** {len(ls['figures'])}",
           f"- **Model time:** {model_s / 60:.0f} min over {sum(len(c['attempts']) for c in calls.values())} requests",
           "", f"## Flags ({len(flags)})", ""]
     md += [f"- {x}" for x in flags] or ["- None"]
@@ -413,6 +641,11 @@ def report(job, ctx, log):
             md.append(f"text: {b['text']}  ")
         for x in b["items"]:
             md.append(f"- {x}")
+        if b.get("diagram"):
+            d = b["diagram"]
+            md.append("zones: " + "; ".join(z["label"] for z in d["zones"]) + "  ")
+            md.append("parts: " + "; ".join(x["label"] for x in d["boxes"]) + "  ")
+            md.append(f"stages: {len(b['stages'])}, at " + ", ".join(f"{x['at']:.0f} s" for x in b["stages"]) + "  ")
         md.append(f"<small>{b['provenance_tag'] or 'no tag'} · {', '.join(b['facts'] + b['analysis']) or 'no facts'}</small>")
         md += [f"> problem: {p}" for p in b["problems"]] + [""]
     md += ["## Data-driven visuals", "", "| Beat | Template | Title | Values | From facts |", "|---|---|---|---|---|"]
@@ -420,9 +653,8 @@ def report(job, ctx, log):
            for d in ls["data"]] or ["| none | | | | |"]
     md += ["", "## Assets (`assets.csv`)", "", "| ID | Beat | Kind | What | Link | Status |", "|---|---|---|---|---|---|"]
     md += [f"| {a['asset_id']} | {a['beat']} | {a['kind']} | {a['description']} | {a['source_link']} | {a['status']} |" for a in ls["assets"]] or ["| none | | | | | |"]
-    md += ["", "## Figures in the article, to re-draw in the channel's look", ""]
-    md += [f"- **Figure {f['figure']}** ({f['file']}, {f['kind'] or 'unknown kind'}): {f['summary']}" for f in ls["figures"]] or ["- None"]
-    md += ["", "Diagram and chart beats that could carry them: " + (", ".join(ls["diagram_beats"]) or "none")]
+    md += ["", "## The article's figures", ""]
+    md += [f"- **Figure {f['figure']}** ({f['file']}): {f.get('used', '')}. {f['summary']}" for f in ls["figures"]] or ["- None"]
     (ep / "storyboard.md").write_text("\n".join(md) + "\n")
 
     meta = read_yaml(ep / "metadata.yaml")

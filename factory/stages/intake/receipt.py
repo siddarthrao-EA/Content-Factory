@@ -37,9 +37,9 @@ def run(job, ctx, log):
     elif words_body > hi:
         warnings.append(f"Article body is {words_body:,} words; this channel's articles are usually {lo:,}–{hi:,}.")
     if tokens > config.NUM_CTX:
-        warnings.append(f"Estimated {tokens:,} tokens — won't fit the {config.NUM_CTX:,}-token model window.")
+        warnings.append(f"Estimated {tokens:,} tokens: won't fit the {config.NUM_CTX:,}-token model window.")
     elif tokens > config.TOKEN_WARN:
-        warnings.append(f"Estimated {tokens:,} tokens — tight for the {config.NUM_CTX:,}-token model window.")
+        warnings.append(f"Estimated {tokens:,} tokens: tight for the {config.NUM_CTX:,}-token model window.")
 
     repo = channel_repo(channel)
     rel = d.relative_to(repo).as_posix()
@@ -68,7 +68,7 @@ def run(job, ctx, log):
     }
     (d / "intake.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
-    r = [f"# Intake receipt — {ctx['episode_id']}", "",
+    r = [f"# Intake receipt: {ctx['episode_id']}", "",
          f"- **File:** {ctx['source_name']}",
          f"- **Words:** {words_body:,} body · {words_total:,} total · ≈ {tokens:,} tokens (estimate; exact count at Ingest)",
          f"- **Headings:** {len(headings)}",
@@ -78,8 +78,8 @@ def run(job, ctx, log):
     r += [f"- [{w['piece']}] {w['text']}" for w in all_w] or ["- None"]
     r += ["", "## Images", "", "| File | Size | Figure | Caption |", "|---|---|---|---|"]
     for im in data["images"]:
-        cap = (im.get("caption") or "—")[:90]
-        r.append(f"| {im['file']} | {im.get('width', '?')}×{im.get('height', '?')} | {im['figure'] or '—'} | {cap} |")
+        cap = (im.get("caption") or "-")[:90]
+        r.append(f"| {im['file']} | {im.get('width', '?')}×{im.get('height', '?')} | {im['figure'] or '-'} | {cap} |")
     r += ["", "## Sources", ""]
     r += [f"{s['n']}. {s['text'][:140]}" for s in data["sources"]]
     r += ["", "## Headings", ""] + [f"- {h}" for h in headings]

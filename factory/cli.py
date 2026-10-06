@@ -1,9 +1,11 @@
 """HP-side command line. Called by bin/factory-hp (and, over SSH, by the Mac's `factory`).
 
-  factory-hp start <channel> <file.docx | test> [--replace]
+  factory-hp start <channel> <file.docx | test> [--replace] [--url=<address of the essay>]
                                                   hand a run to the background, return at once
                                                   (--replace: redo Intake into the existing episode
-                                                  for this file name, keeping its number)
+                                                  for this file name, keeping its number;
+                                                  --url: the essay's own address, used in posts,
+                                                  blog and description; works with --from as well)
   factory-hp start <channel> <epNN> --from=<stage>
                                                   rerun an existing episode from <stage> onward
                                                   (ingest, script, spinoffs, voice, storyboard, visuals or assembly), reusing earlier stages' files
@@ -55,9 +57,13 @@ def cmd_start(channel, source, flags):
         print(f"Channel '{channel}' isn't built yet. Available now: {', '.join(sorted(BUILT_CHANNELS))}.")
         return 2
     start_from = next((f.split("=", 1)[1] for f in flags if f.startswith("--from=")), None)
-    unknown = [f for f in flags if f != "--replace" and not f.startswith("--from=")]
+    url = next((f.split("=", 1)[1].strip() for f in flags if f.startswith("--url=")), None)
+    unknown = [f for f in flags if f != "--replace" and not f.startswith(("--from=", "--url="))]
     if unknown:
-        print(f"Unknown option: {' '.join(unknown)}. Options: --replace, --from=<stage>.")
+        print(f"Unknown option: {' '.join(unknown)}. Options: --replace, --from=<stage>, --url=<address>.")
+        return 2
+    if url is not None and not re.match(r"^https?://\S+$", url):
+        print("Not started: --url must be a full web address starting with http:// or https://, with no spaces.")
         return 2
     episode = None
     if start_from is not None:
@@ -83,8 +89,13 @@ def cmd_start(channel, source, flags):
     run_id = datetime.now().strftime("%Y%m%d-%H%M%S") + f"-{channel}"
     job_name = "test" if channel == "test" else channel
     state.save_job_info(run_id, {"channel": channel, "source": source, "job": job_name,
-                                 "replace": "--replace" in flags, "from": start_from})
+                                 "replace": "--replace" in flags, "from": start_from, "url": url})
     if episode:
+        if url:                                   # an existing episode: record the address at once
+            meta_path = episode / "metadata.yaml"
+            meta = yaml.safe_load(meta_path.read_text()) or {}
+            meta["canonical_url"] = url
+            meta_path.write_text(yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, width=100))
         ctx = Context(run_id)
         ctx["episode_dir"] = str(episode)
         ctx["episode_id"] = yaml.safe_load((episode / "metadata.yaml").read_text())["id"]

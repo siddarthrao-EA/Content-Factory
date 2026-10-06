@@ -62,7 +62,7 @@ class HeatMonitor(threading.Thread):
                 if self._hot_since is None:
                     self._hot_since = now
                 elif now - self._hot_since >= config.PAUSE_AFTER_S and not self.too_hot.is_set():
-                    self.log.warning("HP at %.0f °C for %ds — will pause at next save point", t, config.PAUSE_AFTER_S)
+                    self.log.warning("HP at %.0f °C for %ds: will pause at next save point", t, config.PAUSE_AFTER_S)
                     self.too_hot.set()
             else:
                 self._hot_since = None
@@ -90,7 +90,7 @@ def _wait_until_healthy(job, log, label, kind):
             reasons.append(f"HP at {temp:.0f} °C; steps start below {config.START_MAX_TEMP_C:.0f} °C")
         if not reasons:
             if temp is None and not getattr(job, "_warned_temp", False):
-                log.warning("Temperature unreadable — continuing without the heat check")
+                log.warning("Temperature unreadable: continuing without the heat check")
                 job._warned_temp = True
             return
         msg = f"Waiting before {label}: " + "; ".join(reasons)
@@ -128,6 +128,12 @@ def run_job(job: Job) -> int:
     try:
         done = set(state.done_pieces(job.run_id))
         log.info("Run %s started: %s (%d pieces already done)", job.run_id, job.name, len(done))
+        if health.turbo_on():
+            # Said, never enforced: the run goes on, and the heat gates still guard it (Rev 6.1 X-08).
+            msg = ("Turbo mode is ON on the HP, so renders will run hot and may wait to cool. "
+                   "The no-turbo service should keep it off: sudo systemctl enable --now no-turbo")
+            log.warning(msg)
+            state.set_status(job.run_id, "running", msg)
         while True:
             # Re-read the list every time: later stages add pieces once earlier ones
             # have revealed the article's shape (e.g. one Ingest piece per section).

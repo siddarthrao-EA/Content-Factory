@@ -100,7 +100,7 @@ def run(job, ctx, log):
                 cited_order.append(n)
     for n in cited_order:
         if n not in listed:
-            warnings.append(f"Citation {n} has no matching source — marked \"missing\" in source lists.")
+            warnings.append(f"Citation {n} has no matching source: marked \"missing\" in source lists.")
     for n in listed:
         if n not in cited_order:
             warnings.append(f"Source {n} is listed but never cited.")

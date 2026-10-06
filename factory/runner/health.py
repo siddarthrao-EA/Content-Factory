@@ -3,6 +3,7 @@
 For testing, ~/factory/state/simulate.json can override readings, e.g.
     {"temp_c": 85}          -> pretend the HP is at 85 °C
     {"free_gb": 0.5}        -> pretend only 0.5 GB is free
+    {"turbo": true}         -> pretend turbo mode is on
 Delete the file to return to real readings.
 """
 import json
@@ -28,6 +29,22 @@ def free_memory_gb() -> float:
             if line.startswith("MemAvailable:"):
                 return int(line.split()[1]) / (1024 * 1024)
     raise RuntimeError("Could not read MemAvailable from /proc/meminfo")
+
+
+TURBO_FILE = "/sys/devices/system/cpu/intel_pstate/no_turbo"
+
+
+def turbo_on() -> bool | None:
+    """True if the processor's turbo mode is on, False if off, None if it can't be read (Rev 6.1 X-08).
+    Test override: {"turbo": true} in simulate.json."""
+    sim = _simulated()
+    if "turbo" in sim:
+        return bool(sim["turbo"])
+    try:
+        with open(TURBO_FILE) as f:
+            return f.read().strip() == "0"       # the file holds 1 when turbo is OFF
+    except OSError:
+        return None
 
 
 def cpu_temp_c() -> float | None:

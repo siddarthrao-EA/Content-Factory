@@ -91,29 +91,112 @@ def _on_timeline(t, a):
     return t + shift / fps
 
 
-def _chunks(text, limit):
-    """Split a sentence into caption-sized pieces, preferring breaks after punctuation."""
-    words, out, cur = text.split(), [], ""
-    for w in words:
-        trial = (cur + " " + w).strip()
-        if len(trial) > limit and cur:
-            out.append(cur)
-            cur = w
-        elif cur and len(cur) >= limit * 0.55 and cur[-1] in ",;:" and len(trial) > limit * 0.8:
-            out.append(cur)
-            cur = w
-        else:
-            cur = trial
-    return out + ([cur] if cur else [])
+# Words a caption should not end on, and words a new caption may well start with (Rev 6.1 AS-02).
+WEAK_END = set("a an the of to in on at by for with from as and or but nor so that which who whose when while if than "
+               "is are was were be been its their his her our your this these those not no more most very".split())
+GOOD_START = set("and but or so because that which who when while where if although though unless until before after "
+                 "since than rather with without by for from into to as".split())
+
+
+def _key(word):
+    return re.sub(r"[^a-z0-9]+", "", word.lower().replace("’", "'"))
+
+
+def word_times(written, heard, start, end):
+    """A start and end time for every written word. Written words are matched to the words the recogniser
+    heard (which carry times); where they differ ("€500 million" was heard as "500 million euros"), the
+    time is shared out evenly between the nearest matched words on either side."""
+    n = len(written)
+    times = [None] * n
+    hk = [_key(h["w"]) for h in heard]
+    if heard:
+        import difflib
+        sm = difflib.SequenceMatcher(None, [_key(w) for w in written], hk, autojunk=False)
+        for i, j, size in sm.get_matching_blocks():
+            for k in range(size):
+                if _key(written[i + k]):
+                    times[i + k] = (heard[j + k]["start"], heard[j + k]["end"])
+    i = 0
+    while i < n:                                             # fill each run of unmatched words
+        if times[i] is not None:
+            i += 1
+            continue
+        j = i
+        while j < n and times[j] is None:
+            j += 1
+        left = times[i - 1][1] if i else start
+        right = times[j][0] if j < n else end
+        right = max(right, left)
+        weights = [max(1, len(w)) for w in written[i:j]]
+        at = left
+        for k, wgt in enumerate(weights):
+            span = (right - left) * wgt / sum(weights)
+            times[i + k] = (at, at + span)
+            at += span
+        i = j
+    last = start
+    for k, (a, b) in enumerate(times):                        # never backwards, never outside the sentence
+        a = min(max(a, last), end)
+        b = min(max(b, a), end)
+        times[k] = (a, b)
+        last = a
+    return times
+
+
+def _break_score(words, i):
+    """How good a place the gap after words[i] is to end a caption or a line."""
+    w = words[i]
+    if w[-1:] in ".?!":
+        return 4
+    if w[-1:] in ",;:" or w.endswith(")"):
+        return 3
+    nxt = _key(words[i + 1]) if i + 1 < len(words) else ""
+    if _key(w) in WEAK_END or (w[-1:].isdigit() and nxt.isalpha()):
+        return -2                                            # "...more than 300 enterprise" / "of the" never end a caption
+    return 2 if nxt in GOOD_START else 0
+
+
+def phrase_cues(words, limit):
+    """Split a sentence's words into captions of at most `limit` characters, ending each at a phrase boundary."""
+    out, start = [], 0
+    while start < len(words):
+        end = start
+        while end + 1 < len(words) and len(" ".join(words[start:end + 2])) <= limit:
+            end += 1
+        if end == len(words) - 1:
+            out.append((start, end))
+            break
+        first = start + 1 if end > start else start
+        floor = next((i for i in range(start, end + 1) if len(" ".join(words[start:i + 1])) >= limit * 0.4), end)
+        rest = len(" ".join(words[start:]))
+
+        def worth(i):
+            # A phrase boundary first; between equal boundaries, the split that leaves the two captions most even
+            # (when the rest of the sentence fits in one more caption), otherwise the latest.
+            a = len(" ".join(words[start:i + 1]))
+            even = -abs(a - (rest - a)) / limit if rest - a <= limit else a / limit
+            return _break_score(words, i) * 0.5 + even
+        best = max(range(max(first - 1, min(floor, end)), end + 1), key=worth)
+        # do not leave one orphan word for the next caption
+        if len(words) - 1 - best == 1 and best > start and len(" ".join(words[start:])) > limit:
+            best -= 1
+        out.append((start, best))
+        start = best + 1
+    return out
 
 
 def _two_lines(text, width):
+    """One or two lines of at most `width` characters: as even as possible, broken at a phrase boundary."""
     if len(text) <= width:
         return [text]
-    for w in range(max(12, (len(text) + 1) // 2), width + 1):       # the most even split that fits
-        lines = textwrap.wrap(text, width=w)
-        if len(lines) <= 2:
-            return lines
+    words = text.split()
+    options = []
+    for i in range(len(words) - 1):
+        a, b = " ".join(words[:i + 1]), " ".join(words[i + 1:])
+        if len(a) <= width and len(b) <= width:
+            options.append((abs(len(a) - len(b)) - 6 * _break_score(words, i), [a, b]))
+    if options:
+        return min(options, key=lambda o: o[0])[1]
     return textwrap.wrap(text, width=width)[:2]
 
 
@@ -123,39 +206,38 @@ def _stamp(t):
 
 
 def captions(job, ctx, log):
-    """Captions from the script's own words (exact spelling), timed inside each sentence by length."""
+    """Captions from the script's own words (exact spelling), broken at phrase boundaries and timed from
+    the word timings the Voice stage measured (Rev 6.1 AS-02)."""
     st = settings(job.info["channel"])
     a, voice = ctx["asm"], load(ctx, "voice.json")
     width = st["caption_line_chars"]
+    limit = width * 2 - 4
     cues = []
     for s in voice["sentences"]:
         text = " ".join(re.sub(r"\[[^\]]*\]", " ", s["written"]).split())
         text = re.sub(r"\s+([.,;:!?])", r"\1", text)
-        if not text:
+        words = text.split()
+        if not words:
             continue
-        parts = _chunks(text, width * 2 - 4)
-        total, t = sum(len(p) for p in parts), s["start"]
-        for p in parts:
-            dur = (s["end"] - s["start"]) * len(p) / total
-            cues.append([t, t + dur, p])
-            t += dur
-    merged = []
-    for c in cues:                                     # nothing on screen for under a second
-        if merged and c[1] - c[0] < st["caption_min_s"] and len(merged[-1][2]) + 1 + len(c[2]) <= width * 2 - 4:
-            merged[-1][1], merged[-1][2] = c[1], merged[-1][2] + " " + c[2]
-        else:
-            merged.append(c)
-    for i, c in enumerate(merged):
+        times = word_times(words, s.get("words") or [], s["start"], s["end"])
+        spans = phrase_cues(words, limit)
+        for k, (i, j) in enumerate(spans):
+            start = s["start"] if k == 0 else times[i][0]
+            end = s["end"] if k == len(spans) - 1 else times[spans[k + 1][0]][0]      # held until the next caption of the sentence
+            cues.append([start, max(end, start), " ".join(words[i:j + 1])])
+    for i, c in enumerate(cues):                              # nothing on screen for under a second, where there is room
         if c[1] - c[0] < st["caption_min_s"]:
-            limit = merged[i + 1][0] if i + 1 < len(merged) else c[0] + st["caption_min_s"]
-            c[1] = min(c[0] + st["caption_min_s"], max(limit, c[1]))
+            room = cues[i + 1][0] if i + 1 < len(cues) else c[0] + st["caption_min_s"]
+            c[1] = max(c[1], min(c[0] + st["caption_min_s"], room))
     lines = []
-    for i, (start, end, text) in enumerate(merged, 1):
+    for i, (start, end, text) in enumerate(cues, 1):
         lines += [str(i), f"{_stamp(_on_timeline(start, a))} --> {_stamp(_on_timeline(end, a) - 0.04)}", *_two_lines(text, width), ""]
     (episode(ctx) / "captions.srt").write_text("\n".join(lines))
-    long = sum(1 for _, _, t in merged if len(_two_lines(t, width)) > 2 or any(len(x) > width for x in _two_lines(t, width)))
-    ctx["asm_captions"] = {"count": len(merged), "too_long": long}
-    log.info("Captions: %d", len(merged))
+    long = sum(1 for _, _, t in cues if any(len(x) > width for x in _two_lines(t, width)))
+    short = sum(1 for c in cues if c[1] - c[0] < st["caption_min_s"] - 0.05)
+    ctx["asm_captions"] = {"count": len(cues), "too_long": long, "too_short": short,
+                           "first_at": round(_on_timeline(cues[0][0], a), 2) if cues else None}
+    log.info("Captions: %d", len(cues))
 
 
 def roughcut(job, ctx, log):
@@ -232,20 +314,42 @@ def prores(job, ctx, log, beat):
 
 README = """{episode}: Resolve package (made {when})
 
-1. Keep this folder at:  {mac}
-   (the timeline file points at that place; anywhere else and Resolve will ask you to relink)
-2. In Resolve: a project at 1920x1080, 30 fps, 48 kHz.
-3. File > Import > Timeline, and choose timeline.otio. If that is not accepted, choose timeline.fcpxml.
-   V1 holds one clip per beat, in order. A1 holds the narration, already laid out with its silences.
-4. Captions: File > Import > Subtitle, captions.srt.
+Tested with DaVinci Resolve 21.1 (free edition). Keep this folder at:
+  {mac}
+The timeline file points at that place; anywhere else and Resolve will ask you to relink.
+
+1. Make a new project. Before importing anything: File > Project Settings > Master Settings.
+   Set Timeline resolution 1920 x 1080 HD, Timeline frame rate {fps}, Playback frame rate {fps}. Save.
+   (Resolve locks the frame rate once any media is in the project, so this comes first.)
+
+2. File > Import > Timeline, and choose timeline.otio.
+   (In the file window, Cmd+Shift+G lets you paste the folder path.)
+
+3. The "Load OTIO" window shows 1920 x 1080, {fps} frames per second, start timecode 00:00:00:00.
+   Leave every option as it is and click Ok.
+   V1 now holds {clips} clips, one per beat, in order. A1 holds the narration, already laid out with its
+   silences. The timeline starts at 00:00:00:00 (not Resolve's usual 01:00:00:00) and ends at about {length}.
+
+4. Captions: File > Import > Subtitle, and choose captions.srt. It appears in the Media Pool.
+   Right-click it there and choose "Insert Selected Subtitles to Timeline Using Timecode".
+   Do not drag it onto the timeline: a dragged subtitle starts wherever it is dropped, and the captions
+   then sit ahead of the voice by the length of the intro.
+   Check: the first caption should begin at about {first_caption}, when the narrator starts. Nothing shows over the intro.
+
 5. reference/rough_cut.mp4 is the same edit as one flat file, to compare against.
 
 Clips are ProRes 422. The narration is a stand-in voice unless voice.json says otherwise.
+The sponsor card is a short stand-in; its clip name marks the place for the real slot.
 """
 
 
+def _clock(seconds):
+    return f"{int(seconds) // 3600:02d}:{int(seconds) // 60 % 60:02d}:{int(seconds) % 60:02d}"
+
+
 def timeline(job, ctx, log):
-    """The package's timeline file: every beat as its own clip, in OpenTimelineIO and Final Cut XML."""
+    """The package's timeline file: every beat as its own clip, in OpenTimelineIO (the one format that
+    Resolve 21.1 free imports cleanly; Final Cut XML was tried and dropped, Rev 6.1 §1)."""
     ch = job.info["channel"]
     st = settings(ch)
     a, cut = ctx["asm"], ctx["asm_cut"]
@@ -255,6 +359,7 @@ def timeline(job, ctx, log):
     shutil.copyfile(cut["wav"], pkg / "audio" / "narration.wav")
     shutil.copyfile(cut["file"], pkg / "reference" / "rough_cut.mp4")
     shutil.copyfile(episode(ctx) / "captions.srt", pkg / "captions.srt")
+    (pkg / "timeline.fcpxml").unlink(missing_ok=True)          # left over from a package made before the fix round
     mac = (st["mac_package_dir"].rstrip("/") + "/" + ctx["episode_id"]) if st["mac_package_dir"] else ""
     if not mac:
         a["flags"].append("No mac_package_dir in channel.yaml (assembly): the timeline points at the HP's own paths, so Resolve will ask to relink.")
@@ -263,7 +368,7 @@ def timeline(job, ctx, log):
         import opentimelineio as otio
     except ImportError:
         raise StopRun("OpenTimelineIO is not installed in the factory environment. Install it "
-                      "(~/.venvs/factory/bin/pip install opentimelineio otio-fcpx-xml-adapter) and resume.")
+                      "(~/.venvs/factory/bin/pip install opentimelineio) and resume.")
     fps = a["fps"]
     rt = lambda frames: otio.opentime.RationalTime(frames, fps)
     span = lambda frames: otio.opentime.TimeRange(rt(0), rt(frames))
@@ -281,13 +386,11 @@ def timeline(job, ctx, log):
     audio.append(otio.schema.Clip(name="narration", media_reference=ref, source_range=span(a["frames"])))
     otio.adapters.write_to_file(tl, str(pkg / "timeline.otio"))
     made = ["timeline.otio"]
-    try:
-        otio.adapters.write_to_file(tl, str(pkg / "timeline.fcpxml"), adapter_name="fcpx_xml")
-        made.append("timeline.fcpxml")
-    except Exception as err:                                   # the second format is a fallback, not a requirement
-        a["flags"].append(f"The Final Cut XML timeline could not be written ({type(err).__name__}); timeline.otio is in the package.")
-    (pkg / "README.txt").write_text(README.format(episode=ctx["episode_id"], when=datetime.now().strftime("%Y-%m-%d %H:%M"),
-                                                  mac=mac or "(not set)"))
+    first = ctx.get("asm_captions", {}).get("first_at")
+    (pkg / "README.txt").write_text(README.format(
+        episode=ctx["episode_id"], when=datetime.now().strftime("%Y-%m-%d %H:%M"), mac=mac or "(not set)", fps=fps,
+        clips=len(a["edit"]), length=_clock(a["frames"] / fps),
+        first_caption=_clock(first) if first is not None else "the end of the intro"))
     size = sum(p.stat().st_size for p in pkg.rglob("*") if p.is_file())
     ctx["asm_pkg"] = {"folder": str(pkg), "mac": mac, "gb": round(size / 1e9, 2), "timelines": made}
     ctx["asm"] = a
@@ -302,6 +405,8 @@ def report(job, ctx, log):
     flags = list(a["flags"])
     if cap["too_long"]:
         flags.append(f"{cap['too_long']} captions do not fit two lines of the set width.")
+    if cap.get("too_short"):
+        flags.append(f"{cap['too_short']} captions are on screen for under a second (very short sentences).")
     voice = load(ctx, "voice.json")
     if voice.get("voice", {}).get("engine") == "kokoro":
         flags.append("Stand-in narration: this cut is for review, not for publishing.")
@@ -328,7 +433,10 @@ def report(job, ctx, log):
            f"scp hp:{rel(cut['file'])} ~/visual-tests/ && open ~/visual-tests/rough_cut.mp4", "```", "",
            "## Bring the Resolve package to the Mac", "", "```",
            f"mkdir -p \"{mac}\" && rsync -a --progress hp:{rel(pkg['folder'])}/ \"{mac}/\"", "```", "",
-           "Then follow `README.txt` in that folder (File > Import > Timeline).", "",
+           "Then follow `README.txt` in that folder (project settings first, then File > Import > Timeline).", "",
+           "When the copy is on the Mac, prove it is identical (this prints nothing when the two match), and only then clean up the HP:", "", "```",
+           f"rsync -anci hp:{rel(pkg['folder'])}/ \"{mac}/\"",
+           f"ssh hp 'rm -rf ~/{rel(pkg['folder'])} ~/{rel(Path(cut['file']).parent)}'", "```", "",
            "## Edit list", "", "| At | Beat | Template | Length |", "|---|---|---|---|"]
     md += [f"| {clock(e['at_frame'] / fps)} | {e['beat']} | {e['template']} | {e['frames'] / fps:.1f} s |" for e in a["edit"]]
     (ep / "assembly_report.md").write_text("\n".join(md) + "\n")

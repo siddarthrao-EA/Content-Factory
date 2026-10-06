@@ -59,6 +59,8 @@ def run(job, ctx, log):
     shutil.copy2(ctx["source_path"], src_dir / ctx["source_name"])
     meta.update({"source_name": ctx["source_name"], "source_sha256": ctx["sha256"],
                  "stage": "intake", "updated": now})
+    if job.info.get("url"):                       # factory start ... --url=<address> (Rev 6.1 P-14)
+        meta["canonical_url"] = job.info["url"]
     write_yaml(d / "metadata.yaml", meta)
 
     ctx["episode_dir"] = str(d)

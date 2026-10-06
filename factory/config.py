@@ -12,7 +12,7 @@ LOCK_FILE = STATE_DIR / "factory.lock"
 CURRENT_FILE = STATE_DIR / "current.json"
 SIMULATE_FILE = STATE_DIR / "simulate.json"   # test-only: fake temperature / memory
 LOGS_DIR = FACTORY_HOME / "logs"
-INBOX_DIR = FACTORY_HOME / "inbox"            # Siddarth's drops — never moved or deleted by the system
+INBOX_DIR = FACTORY_HOME / "inbox"            # Siddarth's drops: never moved or deleted by the system
 MEDIA_DIR = FACTORY_HOME / "media"            # working media (never in Git)
 
 # Channel repos (Rev 5 §11). Each holds channel.yaml, profile, theme and episodes/.

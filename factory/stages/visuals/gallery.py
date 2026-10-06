@@ -1,6 +1,6 @@
 """A sample of every template, drawn quickly at low quality, with a contact sheet.
 
-    ~/pipeline-env/bin/python -m factory.stages.visuals.gallery <channel>
+    ~/.venvs/factory/bin/python -m factory.stages.visuals.gallery <channel>
 
 Use before a full run, and after any change to a template or the theme. Output: factory/media/tests/gallery/
 """
@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 from ... import config
-from .steps import load_theme, run_worker
+from .steps import THEME_KEYS, load_theme, run_worker
 
 SAMPLES = json.loads((__import__("pathlib").Path(__file__).parent / "gallery_samples.json").read_text())
 
@@ -26,9 +26,16 @@ def main(channel):
     video = {"width": 960, "height": 540, "fps": 15}
     ok = 0
     for i, (name, (seconds, data)) in enumerate(SAMPLES.items(), 1):
+        name = name.split("#")[0]                    # "architecture_evolve#two": a second sample of one template
+        if data.get("image") == "SAMPLE":            # the figure frame needs a picture: use the first one in the channel's episodes
+            pics = sorted(config.CHANNEL_REPOS[channel].glob("episodes/*/source/images/*.png"))
+            if not pics:
+                print(f"{name:22} skipped: no figure image found in the channel's episodes")
+                continue
+            data = {**data, "image": str(pics[-1])}
         job = {"template": name, "seconds": seconds, "data": data, "video": video, "out": str(out / f"{i:02d}-{name}.mp4"),
                "master": str(out / f"{i:02d}-{name}.mov"),
-               "theme": {k: th[k] for k in ("colours", "fonts", "brand", "provenance_tag") if k in th}}
+               "theme": {k: th[k] for k in THEME_KEYS if k in th}}
         result, error = run_worker(job, out / f"job-{name}.json", log)
         if result is None:
             print(f"{name:22} FAILED: {error}")

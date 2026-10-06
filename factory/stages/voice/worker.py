@@ -4,7 +4,10 @@ Standalone on purpose (no factory imports): the engine starts it, it does one jo
 <job>.result.json and exits, which frees the voice model's memory.
 
 Commands:
-  speak   {"lang","voice","speed","items":[{"id","text","out"}]}            -> {id: {"seconds"}}
+  speak   {"lang","voice","speed","items":[{"id","text","out"}]}            -> {id: {"seconds", "reused"}}
+          One process for every sentence: the voice model is loaded once. Each sentence is written as its own
+          file with a small stamp beside it (<file>.stamp: text, voice, speed). A sentence whose file and stamp
+          already match is not spoken again, so a stopped run picks up where it left off.
   listen  {"model","items":[{"id","wav"}]}                                  -> {id: {"heard","words":[[w,start,end]]}}
   join    {"out","rate","items":[{"id","wav","gap_after"}]}                 -> {"seconds", "starts": {id: [start,end]}}
 """
@@ -19,19 +22,36 @@ RATE = 24000   # Kokoro's output rate
 
 
 def speak(job):
+    import os
     import numpy as np
     import soundfile as sf
+    stamp_of = lambda it: json.dumps({"text": it["text"], "voice": job["voice"], "speed": job["speed"], "lang": job["lang"]}, sort_keys=True)
+    out, todo = {}, []
+    for it in job["items"]:
+        mark = it["out"] + ".stamp"
+        try:
+            if open(mark).read() == stamp_of(it):
+                out[it["id"]] = {"seconds": round(sf.info(it["out"]).duration, 3), "reused": True}
+                continue
+        except (OSError, RuntimeError):
+            pass
+        todo.append(it)
+    if not todo:
+        return out
     from kokoro import KPipeline
     pipe = KPipeline(lang_code=job["lang"])
-    out = {}
-    for it in job["items"]:
+    for it in todo:
         parts = [np.asarray(r.audio) for r in pipe(it["text"], voice=job["voice"], speed=job["speed"])]
         if not parts:
             out[it["id"]] = {"seconds": 0.0, "error": "the voice returned no audio"}
             continue
         audio = np.concatenate(parts)
-        sf.write(it["out"], audio, RATE)
-        out[it["id"]] = {"seconds": round(len(audio) / RATE, 3)}
+        tmp = it["out"] + ".part.wav"
+        sf.write(tmp, audio, RATE)
+        os.replace(tmp, it["out"])                    # never a half-written sentence file
+        with open(it["out"] + ".stamp", "w") as f:
+            f.write(stamp_of(it))
+        out[it["id"]] = {"seconds": round(len(audio) / RATE, 3), "reused": False}
     return out
 
 

@@ -6,6 +6,8 @@ Fixed rules first, then the channel's pronunciation file (profile/pronunciation.
 """
 import re
 
+from ...textfix import british, number_words
+
 CURRENCY = {"€": "euros", "$": "dollars", "£": "pounds"}
 QUARTER = {"1": "first", "2": "second", "3": "third", "4": "fourth"}
 ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
@@ -54,22 +56,27 @@ def spoken(text, say=None) -> str:
     return " ".join(t.split())
 
 
-NUM_WORDS = {w: str(i) for i, w in enumerate(
-    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
-    "seventeen eighteen nineteen twenty".split())}
+# The recogniser writes amounts in short form ("€500m", "$1.2bn", "$40k"); read them as they were said (V-02).
+SHORT_AMOUNT = re.compile(r"([€$£]\s?\d[\d,.]*)\s?(bn|mn|m|k)\b", re.I)
+SHORT_SCALE = {"bn": "billion", "mn": "million", "m": "million", "k": "thousand"}
+# Spellings of one word that sound the same (V-04). Same-sounding different words (Knight / night) are the
+# channel's business: they go under `accept:` in profile/pronunciation.yaml.
+VARIANTS = {"laisser": "laissez", "per cent": "percent", "okay": "ok", "programme": "program", "licence": "license",
+            "practise": "practice", "grey": "gray", "towards": "toward", "whilst": "while", "amongst": "among"}
 
 
 def tokens(text, accept=None) -> list[str]:
-    """Words for comparing what was meant with what was heard: same rules both sides, case and
-    punctuation ignored, small number words as digits."""
-    t = " " + spoken(text).lower() + " "
+    """Words for comparing what was meant with what was heard: the same rules on both sides. Case and
+    punctuation are ignored, every figure becomes the words it is said with (V-03), and spelling variants
+    of one word count as the same word (V-04)."""
+    t = SHORT_AMOUNT.sub(lambda m: f"{m.group(1)} {SHORT_SCALE[m.group(2).lower()]}", text)
+    t = " " + british(spoken(t)).lower() + " "
+    t = number_words(t)                              # reads "1,800" as one thousand eight hundred
+    t = " " + " ".join(re.sub(r"[^\w\s']", " ", t).split()) + " "
+    for a, b in VARIANTS.items():
+        t = t.replace(f" {a} ", f" {b} ")
     for pair in accept or []:
-        t = t.replace(f" {str(pair['heard']).lower()} ", f" {str(pair['means']).lower()} ")
-    t = re.sub(r"(?<=\d),(?=\d{3})", "", t)
-    t = re.sub(r"[^\w\s.']", " ", t)
-    out = []
-    for w in t.split():
-        w = w.strip(".'")
-        if w:
-            out.append(NUM_WORDS.get(w, w))
-    return out
+        heard = " ".join(re.sub(r"[^\w\s']", " ", str(pair["heard"]).lower()).split())
+        means = " ".join(re.sub(r"[^\w\s']", " ", str(pair["means"]).lower()).split())
+        t = t.replace(f" {heard} ", f" {means} ")
+    return [w.strip("'") for w in t.split() if w.strip("'")]

@@ -1,11 +1,11 @@
 Find $count candidate ideas for social posts in the material below. The theme across all posts is "Architecture as Strategy".
 
-Each idea must stand on its own: one complete takeaway a reader can use without reading anything else. The ideas must be genuinely different from each other and rest on different facts.
+Each idea must stand on its own: one complete takeaway a reader can use without reading anything else. The ideas must be genuinely different from each other, rest on different facts, and come from different parts of the article: do not take them all from its opening.
 
 For each idea:
 - id: "I1", "I2", and so on.
-- takeaway: the idea in one plain sentence.
-- facts and analysis: the ids it rests on (at least one). Keep each idea to the few items it needs.
+- takeaway: the idea in one plain sentence. No ids in it.
+- facts and analysis: the ids it rests on. The strongest ideas rest on at least one fact (F...) and one analysis item (A...). Fact ids go only in facts, analysis ids only in analysis. Keep each idea to the few items it needs.
 - linkedin_fit: 1 to 5. High when the idea is about a consequence or a decision for the people who sign off systems.
 - x_fit: 1 to 5. High when the idea is one precise insight a practitioner can state in a sentence.
 
@@ -14,5 +14,5 @@ Thesis of the article: $thesis
 Facts (id: statement):
 $facts
 
-Analysis, the author's own argument (id: statement [facts it uses]):
+Analysis, the author's own argument (id: statement [what it rests on]):
 $analysis

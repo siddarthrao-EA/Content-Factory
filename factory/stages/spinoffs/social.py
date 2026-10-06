@@ -1,11 +1,12 @@
-"""Social posts (Rev 5 §7.4): ideas -> pick -> 4 idea posts per platform + 1 video post per platform.
+"""Social posts (Rev 5 §7.4; fix round Rev 6.1 §4.4): ideas -> pick -> 4 idea posts per platform + 1 video post each.
 
 The model writes the takeaway first by construction (LinkedIn: `opening`, then `rest`). Python picks
-the ideas, checks every post against the facts it is tagged with, and adds the links.
+the ideas, repairs what it can itself (ids written into a post, spelling, number style), checks every
+post against the facts it is tagged with, and adds the links.
 """
 from ... import config
 from ...runner.core import StopRun
-from .common import (Rules, call, check_ids, check_text, lines, linked, load, material, profile_text, prompt,
+from .common import (Rules, call, check_ids, check_text, clean_item, lines, linked, load, material, profile_text, prompt,
                      settings, short, words)
 
 S = {"type": "string"}
@@ -33,6 +34,18 @@ def ideas(job, ctx, log):
         raise StopRun(f"The ideas request would be about {approx:,.0f} tokens, too close to the {config.NUM_CTX:,}-token "
                       "window. Ingest found more facts than one request can hold; this needs a decision.")
     need = st["posts_per_platform"]
+    notes = []
+
+    def fix(a):
+        notes.clear()
+        for i in a["ideas"]:
+            clean_item(i, ("takeaway",))
+            gone = [x for x in i["facts"] if x not in facts] + [x for x in i["analysis"] if x not in analysis]
+            if gone:                                  # ids that don't exist never reach a post, and never cost a retry
+                notes.append(f"{i['id']}: ids that do not exist were dropped ({', '.join(gone)})")
+            i["facts"] = [x for x in i["facts"] if x in facts]
+            i["analysis"] = [x for x in i["analysis"] if x in analysis]
+            i["linkedin_fit"], i["x_fit"] = (max(1, min(5, i[k])) for k in ("linkedin_fit", "x_fit"))
 
     def check(a):
         out, ids = [], [i["id"] for i in a["ideas"]]
@@ -40,44 +53,55 @@ def ideas(job, ctx, log):
             out.append(f"there must be about {st['ideas']} ideas (at least {need + 2}) with different ids")
         for i in a["ideas"]:
             if not (i["facts"] or i["analysis"]):
-                out.append(f"{i['id']} rests on no fact or analysis")
-            if not (1 <= i["linkedin_fit"] <= 5 and 1 <= i["x_fit"] <= 5):
-                out.append(f"{i['id']}: fit ratings must be 1 to 5")
-        unknown = sorted({x for i in a["ideas"] for x in i["facts"] if x not in facts} |
-                         {x for i in a["ideas"] for x in i["analysis"] if x not in analysis})
-        if unknown:
-            out.append("these ids do not exist: " + ", ".join(unknown[:10]))
+                out.append(f"{i['id']} rests on no fact or analysis that exists in the lists")
         return out
 
-    answer, problems = call(ctx, "spinoffs-ideas", task, IDEAS, log, ch, num_predict=2500, check=check)
+    answer, problems = call(ctx, "spinoffs-ideas", task, IDEAS, log, ch, num_predict=2500, check=check, fix=fix)
     if answer is None or len(answer["ideas"]) < need:
         raise StopRun("The post ideas failed after 3 attempts (" + "; ".join(problems[:3]) + "). Nothing was written.")
-    for i in answer["ideas"]:     # ids that don't exist never reach a post
-        i["facts"] = [x for x in i["facts"] if x in facts]
-        i["analysis"] = [x for x in i["analysis"] if x in analysis]
     ctx["spin_ideas"] = answer["ideas"]
-    ctx["spin_ideas_flags"] = problems
+    ctx["spin_ideas_flags"] = problems + notes
     ctx["spin_posts"] = {}
 
 
+def parts_of(idea, facts, analysis) -> set:
+    """The parts of the article (Ingest section numbers) an idea draws on."""
+    return {facts[x]["section"] for x in idea["facts"] if x in facts} | {analysis[x]["section"] for x in idea["analysis"] if x in analysis}
+
+
 def pick(job, ctx, log):
-    """Each platform takes its own best 4, skipping ideas that rest on mostly the same material."""
+    """Each platform takes its own best 4, skipping ideas that rest on mostly the same material.
+
+    Among equally rated ideas, the one from a part of the article the posts chosen so far have not covered
+    wins (Rev 6.1 P-11). LinkedIn takes only ideas that rest on at least one fact and one analysis item (P-15)."""
     st = settings(job.info["channel"])
+    facts, analysis, _ = material(ctx)
     need, limit = st["posts_per_platform"], st["idea_overlap"]
-    picks, flags = {}, []
+    picks, flags, covered = {}, [], set()
+    order = {i["id"]: n for n, i in enumerate(ctx["spin_ideas"])}
     for platform in ("linkedin", "x"):
-        ranked = sorted(enumerate(ctx["spin_ideas"]), key=lambda p: (-p[1][f"{platform}_fit"], p[0]))
+        pool = list(ctx["spin_ideas"])
+        if platform == "linkedin":
+            grounded = [i for i in pool if i["facts"] and i["analysis"]]
+            if len(grounded) < need:
+                flags.append(f"linkedin: only {len(grounded)} ideas rest on both a fact and an analysis item; others were used to reach {need}")
+            else:
+                pool = grounded
         chosen = []
-        for _, idea in ranked:
-            mine = set(idea["facts"]) | set(idea["analysis"])
-            clash = any(len(mine & other) / (len(mine | other) or 1) > limit
-                        for other in (set(c["facts"]) | set(c["analysis"]) for c in chosen))
-            if not clash:
-                chosen.append(idea)
-            if len(chosen) == need:
+        while len(chosen) < need:
+            free = [i for i in pool if i not in chosen and not any(
+                len(m & o) / (len(m | o) or 1) > limit
+                for m in [set(i["facts"]) | set(i["analysis"])] for o in (set(c["facts"]) | set(c["analysis"]) for c in chosen))]
+            if not free:
                 break
+            best = max(i[f"{platform}_fit"] for i in free)
+            top = [i for i in free if i[f"{platform}_fit"] == best]
+            nxt = max(top, key=lambda i: (len(parts_of(i, facts, analysis) - covered), -order[i["id"]]))
+            chosen.append(nxt)
+            covered |= parts_of(nxt, facts, analysis)
         if len(chosen) < need:
-            extra = [i for _, i in ranked if i not in chosen][:need - len(chosen)]
+            ranked = sorted(ctx["spin_ideas"], key=lambda i: (-i[f"{platform}_fit"], order[i["id"]]))
+            extra = [i for i in ranked if i not in chosen][:need - len(chosen)]
             flags.append(f"{platform}: only {len(chosen)} clearly different ideas; {len(extra)} overlapping one(s) used to reach {need}")
             chosen += extra
         picks[platform] = [c["id"] for c in chosen]
@@ -109,57 +133,63 @@ def _check_x(a, lk, rules, room):
     return out
 
 
-def post(job, ctx, log, platform, n):
-    ch = job.info["channel"]
-    rules = Rules(ch)
+def _write(ctx, log, ch, rules, key, platform, task_values, allowed_f, allowed_a, facts, analysis, template, video=False):
+    """One post: ask, let Python repair what it can, check, keep the text."""
     st = rules.st
-    facts, analysis, _ = material(ctx)
-    idea = next(i for i in ctx["spin_ideas"] if i["id"] == ctx["spin_picks"][platform][n - 1])
-    allowed_f, allowed_a = set(idea["facts"]), set(idea["analysis"])
-    common = dict(takeaway=idea["takeaway"], facts=lines(sorted(allowed_f), facts), analysis=lines(sorted(allowed_a), analysis))
-    key = f"{platform}-{n:02d}"
     if platform == "linkedin":
-        lo, hi = st["linkedin_words"]
+        lo, hi = st["linkedin_video_words"] if video else st["linkedin_words"]
+        fix = lambda a: clean_item(a, ("opening", "rest"))
         check = lambda a: check_ids(a, allowed_f, allowed_a) + _check_linkedin(a, linked(a, facts, analysis), rules, lo, hi)
-        answer, problems = call(ctx, f"spinoffs-{key}", prompt("linkedin", words_min=lo, words_max=hi, **common),
-                                LINKEDIN, log, ch, num_predict=1200, check=check)
+        if video:
+            task_values["shape"] = ("- opening: what the video establishes, in one sentence.\n- rest: why it matters to the people who "
+                                    f"sign off systems, in short paragraphs.\n- Length: {lo} to {hi} words in total.")
+            task_values["platform"] = "LinkedIn"
+        else:
+            task_values.update(words_min=lo, words_max=hi)
+        answer, problems = call(ctx, f"spinoffs-{key}", prompt(template, **task_values), LINKEDIN, log, ch,
+                                num_predict=1000 if video else 1200, check=check, fix=fix)
         text = (answer["opening"].strip() + "\n\n" + answer["rest"].strip()) if answer else ""
     else:
         room = st["x_max_chars"] - st["x_link_chars"]
+        fix = lambda a: clean_item(a, ("text",))
         check = lambda a: check_ids(a, allowed_f, allowed_a) + _check_x(a, linked(a, facts, analysis), rules, room)
-        answer, problems = call(ctx, f"spinoffs-{key}", prompt("x", max_chars=room, **common),
-                                XPOST, log, ch, num_predict=500, check=check)
+        if video:
+            task_values["shape"] = f"- text: the post. At most {room} characters, counting spaces."
+            task_values["platform"] = "X"
+        else:
+            task_values["max_chars"] = room
+        answer, problems = call(ctx, f"spinoffs-{key}", prompt(template, **task_values), XPOST, log, ch, num_predict=500, check=check, fix=fix)
         text = answer["text"].strip() if answer else ""
     flags = check_text(text, linked(answer or {}, facts, analysis), rules)[1] if text else []
+    return text, answer, problems, flags
+
+
+def post(job, ctx, log, platform, n):
+    ch = job.info["channel"]
+    rules = Rules(ch)
+    facts, analysis, _ = material(ctx)
+    idea = next(i for i in ctx["spin_ideas"] if i["id"] == ctx["spin_picks"][platform][n - 1])
+    allowed_f, allowed_a = set(idea["facts"]), set(idea["analysis"])
+    values = dict(takeaway=idea["takeaway"], facts=lines(sorted(allowed_f), facts), analysis=lines(sorted(allowed_a), analysis))
+    key = f"{platform}-{n:02d}"
+    text, answer, problems, flags = _write(ctx, log, ch, rules, key, platform, values, allowed_f, allowed_a, facts, analysis, platform)
     _store(ctx, key, platform, "idea", text, answer, problems, flags, idea["id"])
 
 
 def video_post(job, ctx, log, platform):
-    """The "+1" post that carries the square clip. Built from the script, limited to the hook's facts."""
+    """The "+1" post that carries the square clip. Built from the script: its opening, and what it ends on.
+    It may use the hook's facts and the ending section's facts and analysis (Rev 6.1 P-10)."""
     ch = job.info["channel"]
     rules = Rules(ch)
-    st = rules.st
     facts, analysis, _ = material(ctx)
     script = load(ctx, "script.json")
     hook = next(h for h in script["hooks"] if h["id"] == script["chosen_hook"])
-    allowed_f = set(hook["facts"])
+    ending = script["sections"][-1]
+    closing = " ".join(s["text"].replace("[NEXT EPISODE]", "").strip() for s in script["sentences"] if s["section"] == ending["n"])
+    allowed_f = set(hook["facts"]) | set(ending.get("facts", []))
+    allowed_a = set(ending.get("analysis", []))
     key = f"{platform}-video"
-    common = dict(promise=script["promise"], thesis=script["thesis"], hook=f"{hook['event_date']}: {hook['event']}",
-                  facts=lines(sorted(allowed_f), facts))
-    if platform == "linkedin":
-        lo, hi = st["linkedin_video_words"]
-        shape = (f"- opening: what the video establishes, in one sentence.\n- rest: why it matters to the people who sign off "
-                 f"systems, in short paragraphs.\n- Length: {lo} to {hi} words in total.")
-        check = lambda a: check_ids(a, allowed_f, set()) + _check_linkedin(a, linked(a, facts, analysis), rules, lo, hi)
-        answer, problems = call(ctx, f"spinoffs-{key}", prompt("video", platform="LinkedIn", shape=shape, **common),
-                                LINKEDIN, log, ch, num_predict=1000, check=check)
-        text = (answer["opening"].strip() + "\n\n" + answer["rest"].strip()) if answer else ""
-    else:
-        room = st["x_max_chars"] - st["x_link_chars"]
-        shape = f"- text: the post. At most {room} characters, counting spaces."
-        check = lambda a: check_ids(a, allowed_f, set()) + _check_x(a, linked(a, facts, analysis), rules, room)
-        answer, problems = call(ctx, f"spinoffs-{key}", prompt("video", platform="X", shape=shape, **common),
-                                XPOST, log, ch, num_predict=500, check=check)
-        text = answer["text"].strip() if answer else ""
-    flags = check_text(text, linked(answer or {}, facts, analysis), rules)[1] if text else []
+    values = dict(promise=script["promise"], thesis=script["thesis"], hook=hook.get("opening") or f"{hook['event_date']}: {hook['event']}",
+                  closing=short(closing, 700) or "(not written)", facts=lines(sorted(allowed_f), facts), analysis=lines(sorted(allowed_a), analysis))
+    text, answer, problems, flags = _write(ctx, log, ch, rules, key, platform, values, allowed_f, allowed_a, facts, analysis, "video", video=True)
     _store(ctx, key, platform, "video", text, answer, problems, flags)

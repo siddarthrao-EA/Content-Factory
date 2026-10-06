@@ -4,7 +4,7 @@ plan -> captions -> roughcut -> prores-BNNN (one per clip) -> timeline -> report
 
 FFmpeg joins the clips to the narration (rough cut). Captions come from the script text and the
 narration's timings. The Resolve package is one ProRes 422 clip per beat, the narration laid out on
-the same timeline, the captions, a reference copy of the rough cut, and a timeline file that opens
+the same timeline, the captions, a reference copy of the rough cut, and a timeline file (timeline.otio) that opens
 in Resolve with every beat as its own clip. Not in the pilot: music, the review page, finalize.
 """
 from . import steps

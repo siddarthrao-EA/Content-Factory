@@ -10,26 +10,27 @@ from datetime import datetime
 
 from ... import config
 from ...runner.core import StopRun
+from ...textfix import single_fact, source_dashes
 from ..intake.common import channel_repo
-from .common import (VIDEO_URL, Rules, call, canonical_url, check_ids, check_text, episode, fact_numbers, lines, linked, load,
-                     material, numbers_in, profile_text, prompt, settings, short, words)
+from .common import (VIDEO_URL, Rules, call, canonical_url, check_ids, check_text, clean, clean_item, episode, fact_numbers, lines,
+                     linked, load, material, numbers_in, profile_text, prompt, sentences, settings, short, words)
 
 S = {"type": "string"}
 T = {**S, "minLength": 3}
 IDS = {"type": "array", "items": S}
 N = {"type": "integer"}
 PLAN = {"type": "object",
-        "required": ["title", "deck", "sections", "stats", "stats_after", "finding", "finding_after", "action", "figure", "figure_after"],
+        "required": ["argument", "title", "deck", "sections", "stats", "stats_after", "finding", "finding_after", "action", "figure", "figure_after"],
         "properties": {
-            "title": T, "deck": T,
-            "sections": {"type": "array", "items": {"type": "object", "required": ["heading", "purpose", "words", "facts", "analysis"],
-                                                    "properties": {"heading": T, "purpose": S, "words": N, "facts": IDS, "analysis": IDS}}},
+            "argument": T, "title": T, "deck": T,
+            "sections": {"type": "array", "items": {"type": "object", "required": ["heading", "purpose", "paragraphs", "facts", "analysis"],
+                                                    "properties": {"heading": T, "purpose": S, "paragraphs": N, "facts": IDS, "analysis": IDS}}},
             "stats": {"type": "array", "items": {"type": "object", "required": ["number", "label", "fact"],
                                                  "properties": {"number": {**S, "minLength": 1}, "label": T, "fact": S}}},
             "stats_after": N, "finding_after": N, "figure_after": N,
             "finding": {"type": "object", "required": ["text", "source_label", "fact"], "properties": {"text": T, "source_label": T, "fact": S}},
-            "action": {"type": "object", "required": ["header", "words", "facts", "analysis"],
-                       "properties": {"header": T, "words": N, "facts": IDS, "analysis": IDS}},
+            "action": {"type": "object", "required": ["header", "paragraphs", "facts", "analysis"],
+                       "properties": {"header": T, "paragraphs": N, "facts": IDS, "analysis": IDS}},
             "figure": {"type": "object", "required": ["label", "describes"], "properties": {"label": T, "describes": T}}}}
 PART = {"type": "object", "required": ["paragraphs"], "properties": {"paragraphs": {"type": "array", "items": {
     "type": "object", "required": ["text", "facts", "analysis"], "properties": {"text": {**S, "minLength": 20}, "facts": IDS, "analysis": IDS}}}}}
@@ -44,43 +45,74 @@ def plan(job, ctx, log):
     st = rules.st
     facts, analysis, ing = material(ctx)
     lo, hi = st["blog_words"]
-    task = prompt("blog_plan", words_min=lo, words_max=hi, thesis=ing.get("thesis") or "(not available)",
-                  facts="\n".join(f"{f['id']}: {short(f['statement'])}" for f in ing["facts"]),
+    target, per = (lo + hi) // 2, st["blog_paragraph_words"]               # P-03: aim for the middle
+    p_lo, p_hi = max(4, round(target * 0.87 / per)), round(target * 1.13 / per)
+    sourced = lambda f: "sourced" if str(f.get("status", "")).startswith("sourced") else "unsourced"
+    task = prompt("blog_plan", words_target=f"{target:,}", para_words=per, paras_min=p_lo, paras_max=p_hi,
+                  max_facts=st["blog_section_facts"], max_analysis=st["blog_section_analysis"],
+                  thesis=ing.get("thesis") or "(not available)",
+                  facts="\n".join(f"{f['id']} ({sourced(f)}): {short(f['statement'])}" for f in ing["facts"]),
                   analysis="\n".join(f"{a['id']}: {short(a['statement'])} [{', '.join(a['uses'])}]" for a in ing["analysis"]))
     approx = len(task + profile_text(ch)) / 3.2
     if approx > config.NUM_CTX - 3500:
         raise StopRun(f"The blog plan request would be about {approx:,.0f} tokens, too close to the {config.NUM_CTX:,}-token "
                       "window. Ingest found more facts than one request can hold; this needs a decision.")
+    notes = []
+
+    def fix(p):
+        """What Python settles itself, so no attempt is spent on it."""
+        notes.clear()
+        for k in ("argument", "title", "deck"):
+            p[k] = clean(p[k])[0]
+        groups = p["sections"] + [p["action"]]
+        for g in groups:
+            for k in ("heading", "header", "purpose"):
+                if k in g:
+                    g[k] = clean(g[k])[0]
+            g["facts"] = [x for x in g["facts"] if x in facts][:st["blog_section_facts"]]              # the cap (P-03)
+            g["analysis"] = [x for x in g["analysis"] if x in analysis][:st["blog_section_analysis"]]
+            g["words"] = max(1, g["paragraphs"]) * per                                                  # budgets as paragraphs
+        for x in p["stats"]:
+            x["fact"] = single_fact(x["fact"])
+            x["number"], x["label"] = clean(x["number"])[0], clean(x["label"])[0]
+        f = p["finding"]
+        f["fact"] = single_fact(f["fact"])
+        f["text"], f["source_label"] = clean(f["text"])[0], source_dashes(clean(f["source_label"])[0])
+        # P-02: the callout must rest on a sourced fact. If it does not, it is left out; that is not worth a retry.
+        fact = facts.get(f["fact"])
+        f["omit"] = "" if fact and sourced(fact) == "sourced" else (
+            "it rests on no fact" if not fact else f"{f['fact']} has no source")
+        if f["omit"]:
+            notes.append(f"the finding callout is left out of the page: {f['omit']} (a callout must rest on a sourced fact)")
+        for k in ("stats_after", "finding_after", "figure_after"):
+            p[k] = max(1, min(len(p["sections"]) or 1, p[k]))
+        p["figure"]["label"] = clean(p["figure"]["label"])[0]
 
     def check(p):
         out, secs = [], p["sections"]
         if not 3 <= len(secs) <= 5:
             out.append("the blog needs 3 to 5 sections")
-        total = sum(s["words"] for s in secs) + p["action"]["words"]
-        if not lo <= total <= hi:
-            out.append(f"the budgets add up to {total} words; they must total {lo} to {hi}")
-        groups = secs + [p["action"]]
-        unknown = sorted({x for g in groups for x in g["facts"] if x not in facts} |
-                         {x for g in groups for x in g["analysis"] if x not in analysis} |
-                         {x["fact"] for x in p["stats"] + [p["finding"]] if x["fact"] not in facts})
-        if unknown:
-            out.append("these ids do not exist: " + ", ".join(unknown[:10]))
+        paras = sum(s["paragraphs"] for s in secs) + p["action"]["paragraphs"]
+        if not p_lo <= paras <= p_hi:
+            out.append(f"the plan has {paras} paragraphs in all; it needs {p_lo} to {p_hi} (about {target:,} words)")
+        if any(not 1 <= g["paragraphs"] <= 6 for g in secs + [p["action"]]):
+            out.append("each section gets 2 to 5 paragraphs, the closing box 1 to 3")
         if len(p["stats"]) != 3:
             out.append("the stat row needs exactly 3 numbers")
         for x in p["stats"]:
             f = facts.get(x["fact"])
-            if f and not numbers_in(x["number"]):
+            if not f:
+                out.append(f'stat "{x["number"]}" needs the id of the one fact its number comes from')
+            elif not numbers_in(x["number"]):
                 out.append(f'stat "{x["number"]}" is not a number')
-            elif f and any(round(n, 6) not in fact_numbers([f]) for n in numbers_in(x["number"])):
+            elif any(round(n, 6) not in fact_numbers([f]) for n in numbers_in(x["number"])):
                 out.append(f'stat "{x["number"]}" is not in fact {x["fact"]}')
             if f:
                 out += check_text(x["label"], [f], rules, cliff=False)[0]
         f = facts.get(p["finding"]["fact"])
-        if f:
+        if f and not p["finding"]["omit"]:
             out += check_text(p["finding"]["text"], [f], rules, cliff=False)[0]
-        for k in ("stats_after", "finding_after", "figure_after"):
-            if not 1 <= p[k] <= max(len(secs), 1):
-                out.append(f"{k} must be a section number")
+        groups = secs + [p["action"]]
         everything = [facts[x] for g in groups for x in g["facts"] if x in facts] + \
                      [facts[x["fact"]] for x in p["stats"] if x["fact"] in facts]
         for text in [p["title"], p["deck"]]:
@@ -89,12 +121,33 @@ def plan(job, ctx, log):
             out += check_text(text, everything, rules, cliff=False)[0]
         return out
 
-    answer, problems = call(ctx, "spinoffs-blog-plan", task, PLAN, log, ch, num_predict=3000, check=check)
+    answer, problems = call(ctx, "spinoffs-blog-plan", task, PLAN, log, ch, num_predict=3000, check=check, fix=fix)
     if answer is None or len(answer["sections"]) < 1:
         raise StopRun("The blog plan failed after 3 attempts (" + "; ".join(problems[:3]) + "). Nothing was written.")
     ctx["spin_blog_plan"] = answer
-    ctx["spin_blog_plan_flags"] = problems
+    ctx["spin_blog_plan_flags"] = problems + notes
     ctx["spin_blog_parts"] = {}
+
+
+def shape_paragraphs(paragraphs, lo, hi):
+    """P-04: paragraphs of `lo` to `hi` sentences, made by Python. A longer paragraph is split evenly;
+    a one-sentence paragraph joins the one before it when that still fits."""
+    out = []
+    for para in paragraphs:
+        sents = sentences(para["text"])
+        if len(sents) > hi:
+            pieces = -(-len(sents) // hi)
+            size = -(-len(sents) // pieces)
+            for i in range(0, len(sents), size):
+                out.append({**para, "text": " ".join(sents[i:i + size])})
+        elif len(sents) < lo and out and len(sentences(out[-1]["text"])) + len(sents) <= hi:
+            prev = out[-1]
+            out[-1] = {"text": prev["text"] + " " + para["text"],
+                       "facts": list(dict.fromkeys(prev["facts"] + para["facts"])),
+                       "analysis": list(dict.fromkeys(prev["analysis"] + para["analysis"]))}
+        else:
+            out.append(para)
+    return out
 
 
 def part(job, ctx, log, n):
@@ -115,12 +168,18 @@ def part(job, ctx, log, n):
         name = f'Section: "{sec["heading"]}"'
         purpose = sec["purpose"]
         special = "- This is the opening. Its heading is not shown, so start with the point, not an introduction.\n" if n == 1 else ""
-    task = prompt("blog_part", n=n, title=p["title"], deck=p["deck"],
+    task = prompt("blog_part", n=n, title=p["title"], deck=p["deck"], argument=p.get("argument", p["deck"]),
                   outline="; ".join(f"{i + 1}. {s['heading']}" for i, s in enumerate(p["sections"])) + f"; closing box: {p['action']['header']}",
-                  name=name, purpose=purpose, words=sec["words"], special=special,
-                  facts=lines(sorted(allowed_f), facts), analysis=lines(sorted(allowed_a), analysis),
+                  name=name, purpose=purpose, words=sec["words"], paragraphs=sec.get("paragraphs", max(1, round(sec["words"] / st["blog_paragraph_words"]))),
+                  special=special, facts=lines(sorted(allowed_f), facts), analysis=lines(sorted(allowed_a), analysis),
                   previous=short(prev[-1]["text"], 300) if prev else "(this is the first part)")
     tol = st["blog_tolerance"]
+    s_lo, s_hi = st["blog_paragraph_sentences"]
+
+    def fix(a):
+        for para in a["paragraphs"]:
+            clean_item(para)
+        a["paragraphs"] = shape_paragraphs(a["paragraphs"], s_lo, s_hi)
 
     def check(a):
         out = []
@@ -129,15 +188,22 @@ def part(job, ctx, log, n):
             out += check_text(para["text"], linked(para, facts, analysis), rules)[0]
         w = sum(words(x["text"]) for x in a["paragraphs"])
         if not (1 - tol) * sec["words"] <= w <= (1 + tol) * sec["words"]:
-            out.append(f"the part is {w} words; it should be about {sec['words']} (within {tol:.0%})")
+            out.append(f"the part is {w} words in {len(a['paragraphs'])} paragraphs; it should be about {sec['words']} words "
+                       f"in {sec.get('paragraphs', '?')} paragraphs (within {tol:.0%})")
         return out
 
-    answer, problems = call(ctx, f"spinoffs-blog-{n:02d}", task, PART, log, ch, num_predict=1800, check=check)
+    answer, problems = call(ctx, f"spinoffs-blog-{n:02d}", task, PART, log, ch, num_predict=1800, check=check, fix=fix)
     if answer is None:
         answer = {"paragraphs": []}
     flags = []
     for para in answer["paragraphs"]:
         flags += check_text(para["text"], linked(para, facts, analysis), rules)[1]
+        k = len(sentences(para["text"]))
+        if not s_lo <= k <= s_hi:
+            flags.append(f'a paragraph has {k} sentence(s), outside {s_lo} to {s_hi}: "{short(para["text"], 50)}"')
+    body = " ".join(x["text"] for x in answer["paragraphs"])
+    if body and not re.search(r"\b[Yy]ou(r|rs)?\b", body):                   # P-05: flagged, never retried
+        flags.append("this part never speaks to the reader as \"you\"")
     ctx["spin_blog_parts"][str(n)] = {"paragraphs": answer["paragraphs"], "problems": problems, "flags": flags}
 
 
@@ -196,7 +262,7 @@ def page(job, ctx, log):
                         f'          <span class="stat-cell__label">{e(x["label"])}</span>', "        </div>"]
                 used.append(x["fact"])
             out += ["      </div>", ""]
-        if n == p["finding_after"]:
+        if n == p["finding_after"] and not p["finding"].get("omit"):
             out += ['      <div class="finding-block" role="note" aria-label="Research finding">',
                     f'        <div class="finding-block__label">Finding · {e(p["finding"]["source_label"])}</div>',
                     f'        <p class="finding-block__text">{e(p["finding"]["text"])}</p>', "      </div>", ""]
@@ -223,7 +289,7 @@ def page(job, ctx, log):
         text = s["text"]
         for u in s["urls"]:
             text = text.replace(u, "").strip()
-        out.append(f"      <p><strong>{e(text)}</strong>{link}</p>")
+        out.append(f"      <p><strong>{e(source_dashes(text))}</strong>{link}</p>")      # X-05
     out += ["    </section>", "", "    "]
     page_html = head + "\n".join(out) + tail
 
@@ -242,9 +308,8 @@ def page(job, ctx, log):
         flags.append("The blog uses no sourced fact, so its reference list is empty.")
     if any(s["text"] == "missing" for s in sources):
         flags.append("The blog cites a source number that is not in the article's source list (shown as \"missing\").")
-    fs = facts.get(p["finding"]["fact"], {})
-    if not fs.get("sources"):
-        flags.append(f"The finding callout rests on {p['finding']['fact']}, which has no source attached; check its label.")
+    if p["finding"].get("omit"):
+        flags.append(f"The page has no finding callout: {p['finding']['omit']}. A callout must rest on a sourced fact.")
     flags.append("The blog page has a figure placeholder: it is not ready to upload until the redrawn figure is in.")
     ctx["spin_blog"] = {"words": body_words, "minutes": minutes, "sources": [s["n"] for s in sources],
                         "facts": sorted(set(used)), "flags": flags, "outbox": str(outbox / "blog.html")}

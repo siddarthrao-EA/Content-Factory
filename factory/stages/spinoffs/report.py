@@ -6,7 +6,8 @@ from datetime import datetime
 from ... import ollama
 from ...gitsave import save as git_save
 from ..intake.common import channel_repo, read_yaml, write_yaml
-from .common import VIDEO_URL, canonical_url, episode, settings, words
+from .common import VIDEO_URL, canonical_url, episode, material, settings, words
+from .social import parts_of
 
 
 def _final(key, post, st, url):
@@ -53,6 +54,20 @@ def report(job, ctx, log):
     flags += [f"Blog: {x}" for x in blog["flags"]]
     flags += [f"YouTube metadata: still failing a check after 3 attempts: {x}" for x in meta["problems"]]
     flags += [f"YouTube metadata: {x}" for x in meta["flags"]]
+    # P-11: the main parts of the article that no post and no blog section touches (for review; nothing is forced).
+    facts, analysis, ing = material(ctx)
+    touched = set()
+    for post in posts.values():
+        touched |= parts_of(post, facts, analysis)
+    for k in parts:
+        for para in parts[k]["paragraphs"]:
+            touched |= parts_of(para, facts, analysis)
+    size = {}
+    for item in ing["facts"] + ing["analysis"]:
+        size[item["section"]] = size.get(item["section"], 0) + 1
+    untouched = [s["title"] for n, s in enumerate(ing.get("sections", []), 1) if size.get(n, 0) >= 5 and n not in touched]
+    if untouched:
+        flags.append("Parts of the article that no post and no blog section draws on: " + "; ".join(untouched) + ".")
     if VIDEO_URL:
         flags.append(f"{VIDEO_URL} is a placeholder in the video posts and the blog until the video is live.")
 
@@ -60,6 +75,7 @@ def report(job, ctx, log):
     model_s = sum(a.get("seconds", 0) for c in calls.values() for a in c["attempts"])
     data = {"episode_id": ctx["episode_id"], "run_id": job.run_id, "created": datetime.now().isoformat(timespec="seconds"),
             "canonical_url": url, "ideas": ctx["spin_ideas"], "picks": ctx["spin_picks"], "posts": out_posts,
+            "untouched_parts": untouched,
             "blog": {"plan": p, "parts": [{"n": int(k), "paragraphs": parts[k]["paragraphs"]} for k in sorted(parts, key=int)],
                      "words": blog["words"], "sources": blog["sources"], "facts": blog["facts"], "page": "spinoffs/blog.html"},
             "youtube": {"titles": meta["answer"]["titles"], "hook_lines": meta["answer"]["hook_lines"], "tags": meta["answer"]["tags"],
@@ -95,7 +111,7 @@ def report(job, ctx, log):
             md += [para["text"] + f"  \n<small>{', '.join(para['facts'] + para['analysis']) or 'no facts'}</small>", ""]
         if n == p["stats_after"]:
             md += ["> **Stat row:** " + " · ".join(f"{x['number']} ({x['label']}; {x['fact']})" for x in p["stats"]), ""]
-        if n == p["finding_after"]:
+        if n == p["finding_after"] and not p["finding"].get("omit"):
             md += [f"> **Finding · {p['finding']['source_label']}:** {p['finding']['text']} ({p['finding']['fact']})", ""]
         if n == p["figure_after"]:
             md += [f"> **Figure placeholder:** {p['figure']['label']}: {p['figure']['describes']}", ""]

@@ -3,12 +3,13 @@ Write part $n of the blog article.
 The whole plan, for orientation:
 - Title: $title
 - Deck: $deck
+- The one line of argument: $argument
 - Sections: $outline
 
 This part:
 - $name
 - Purpose: $purpose
-- Length: about $words words.
+- Length: $paragraphs paragraphs, about $words words in total.
 $special
 Facts you may use (id: statement):
 $facts
@@ -19,6 +20,8 @@ $analysis
 The previous part ended with:
 $previous
 
-Write the part as paragraphs, in order. For each paragraph:
-- text: the paragraph, plain prose with no headings, lists or formatting marks.
-- facts and analysis: the ids of every item the paragraph relies on. A paragraph that states a number, a date or a name must list the fact it comes from.
+Write the part as paragraphs, in order. Each paragraph has 2 to 4 sentences: never one long block. Speak to the reader as "you" at least once in this part: say what the point means for the person who designs, builds or signs off the system ("you are paying for", "ask your vendor"), never "one can" or "organisations should".
+
+For each paragraph:
+- text: the paragraph, plain prose with no headings, lists or formatting marks, and no ids.
+- facts and analysis: the ids of every item the paragraph relies on. The ids go here and only here. A paragraph that states a number, a date or a name must list the fact it comes from.

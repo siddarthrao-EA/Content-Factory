@@ -1,6 +1,9 @@
-"""Stage 1 — Ingest (Rev 5 §7.2). One batch on gemma4:26b, then Python checks.
+"""Stage 1: Ingest (Rev 5 §7.2). One batch on gemma4:26b, then Python checks.
 
-skeleton -> claims-NN (one per section) -> consistency -> image-<file> (vision, last) -> checks -> report -> save
+skeleton -> claims-NN (one per section) -> consistency -> links -> image-<file> (vision, last) -> checks -> report -> save
+
+`links` (Rev 6.1 I-05) carries no article, so it sits after the last request that does: the model reads
+the article once and never has to read it again.
 """
 import json
 from pathlib import Path
@@ -10,7 +13,7 @@ from . import checks, model_steps, report
 from .checks import image_by_rule
 from .common import sections
 
-MODEL_PIECES = ("skeleton", "claims-", "consistency", "image-")
+MODEL_PIECES = ("skeleton", "claims-", "consistency", "links", "image-")
 
 
 def pieces(ctx) -> list[str]:
@@ -20,7 +23,7 @@ def pieces(ctx) -> list[str]:
     imgs = []
     if ep and (ep / "intake.json").is_file():
         imgs = [i["file"] for i in json.loads((ep / "intake.json").read_text())["images"] if not image_by_rule(i)]
-    return (["skeleton"] + [f"claims-{s['n']:02d}" for s in secs] + ["consistency"]
+    return (["skeleton"] + [f"claims-{s['n']:02d}" for s in secs] + ["consistency", "links"]
             + [f"image-{f}" for f in imgs] + ["checks", "report", "save"])
 
 
@@ -37,6 +40,8 @@ def run_piece(step, job, ctx, log):
         model_steps.claims(job, ctx, log, int(step.split("-", 1)[1]))
     elif step == "consistency":
         model_steps.consistency(job, ctx, log)
+    elif step == "links":
+        model_steps.links(job, ctx, log)
     elif step.startswith("image-"):
         model_steps.image(job, ctx, log, step.split("-", 1)[1])
     elif step == "checks":

@@ -1,0 +1,28 @@
+Redraw one of the article's figures as a diagram that builds up in stages while the narrator speaks.
+
+The figure, as it was read from the article:
+- Caption: $caption
+- Text in the figure: $labels
+- Marks: $marks
+- Lines drawn between parts: $connections
+- What it shows: $summary
+
+The narration it plays under (id, seconds, text):
+$sentences
+
+Facts and analysis behind those sentences (id: statement):
+$facts
+
+Describe the diagram:
+- title: a short heading (up to 60 characters). No figure number.
+- zones: 1 to 3 areas that sit side by side, left to right. Each: id ("z1", "z2", ...), label (up to 30 characters), note (one short line under the label, up to 70 characters, or "").
+- boxes: the parts. Each: id ("b1", "b2", ...), zone (the id of the zone it sits inside, or "" for a part that stands outside the zones, such as a person or an organisation), label (up to 36 characters). At most 3 boxes in a zone and 4 outside.
+- arrows: lines from one part to another. Each: from and to (ids of zones or boxes), label (up to 28 characters, or ""). Only relations the figure draws or the narration states. At most 6.
+- boundary: the line between two zones, if the figure has one. between: the ids of the two zones it separates (or [] for no boundary). gate: a short label for a gate on that line (up to 16 characters), or "" for a plain line.
+- stages: the order in which things appear, 2 to 8 stages. Each: sentence (the id of the sentence during which it appears) and show (the ids that appear then: zones, boxes, "boundary", or arrows written as "from>to"). Every part must appear in some stage. A part appears when the narrator first speaks about it.
+
+Rules:
+- Use the figure's own wording for labels, or the wording of the facts. Do not invent parts.
+- A number may appear only if it is in the facts above or the narrator says it.
+- Leave out the figure's title line, its figure number and its footnotes.
+- British spelling. No dashes as punctuation.

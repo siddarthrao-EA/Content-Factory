@@ -1,12 +1,14 @@
 You are the editor. Review the full draft script below against the voice profile, especially the Treatment section: who did what to whom, plain and concrete sentences, the business frame and the three roles, directing the eye without "I" or "you", each section opening the next question, one human detail per case, fairness before criticism, and the closing movement.
 
-Propose at most 12 specific edits, the ones that improve the script most. Each edit:
-- sentence: the sentence id (for example "S03-02").
+Propose at most 12 specific edits, the ones that improve the script most. Answer in exactly this form, one entry per edit:
+- sentence: the sentence id, copied from the draft (for example "S03-02").
 - action: "replace" or "delete".
-- text, facts, analysis, visual: the new sentence and its tags (for "delete", repeat the old ones).
+- text: the new sentence exactly as the narrator will say it, and nothing else. Never put a note, a stage direction or anything in square brackets in text (the one exception is the placeholder [NEXT EPISODE], which stays where it is). For "delete", repeat the old sentence.
+- facts and analysis: the ids the new sentence relies on. Fact ids (F...) only in facts, analysis ids (A...) only in analysis.
+- visual: kind ("evidence" or "tone"), show (one of number, chart, diagram, timeline, document, quotation, person_or_place, text) and what (one short line naming what is shown). The visual goes here and only here, never inside text.
 - reason: one line.
 
-Only use facts and analysis ids that the sentence's section already uses. Do not add new facts.
+Only use facts and analysis ids that the sentence's section already uses. Do not add new facts. Do not turn a question into a statement. Do not strengthen a claim beyond what its facts say.
 
 The draft (id | section | text | facts | analysis):
 $draft

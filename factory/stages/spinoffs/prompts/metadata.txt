@@ -1,13 +1,14 @@
 Write the YouTube metadata for the video below. This text is for YouTube, so it is fully impersonal: no "I", no "you", no "we".
 
-- titles: $titles_min to $titles_max different options in the profile's title style: stacked numeric fragments, then the promise as a how or why question. Each under $title_max characters, no episode numbers. Each lists the facts its numbers come from.
+- titles: $titles_min to $titles_max options in the profile's title style: stacked numeric fragments, then the promise as a how or why question. The options must be a real choice: use different numbers in the stack from one title to the next (the video has many: money lost, minutes, percentages, years), or promise something different. Do not start every title with the same numbers. Never reuse the profile's own example title. Each under $title_max characters, no episode numbers. Each lists the facts its numbers come from.
 - hook_lines: 2 or 3 sentences for the top of the description, stating what the video establishes. Each lists the facts it relies on.
 - tags: $tags_min to $tags_max search tags, each a short plain phrase.
 
+The video's working title: $title
 The video's promise: $promise
 The video's argument: $thesis
 The video opens with: $hook
-Its sections: $outline
+Its chapters: $outline
 
 Facts the video uses (id: statement):
 $facts

@@ -1,13 +1,15 @@
 Plan the visuals for section $n, "$name".
 
 Group the section's sentences into beats. A beat is one or more consecutive sentences that share one visual.
-- Use every sentence exactly once, in order.
+- Use every sentence listed below exactly once, in order. Sentences that are next to each other in the list but not in the script (see the note on figures) must not share a beat.
 - A beat must last at least $min_s seconds; join short sentences together.
 - A template with items can stay on screen for about $per_item seconds per item, so a long beat needs enough items. A template without items can stay only as long as its limit in the menu; if the sentences run longer, choose a template with items or split into more beats.
-- Do not use the same template more than $max_row times in a row.
-- Prefer evidence the viewer can check (a number, a document, a diagram, a timeline) over text on a card.
-- The hint beside each sentence is the scriptwriter's wish. Follow its meaning where a template fits; ignore anything the menu cannot do.
-- If no template fits a beat, use "template_needed" and say in text what should be shown.
+- Do not use the same template more than $max_row times in a row, and do not lean on one template for the whole section.
+- Prefer evidence the viewer can check (a number, a dated event, a diagram, a quotation) over text on a card.
+- The hint beside each sentence is the scriptwriter's wish: a kind of visual and what it shows. Follow its meaning where a template fits. Where it asks for something the menu cannot make, plan from what the sentence itself says and pick the template that shows that. Use "template_needed" only when nothing in the menu can show the sentence at all, and say in text what should be shown.
+- A number may go on screen only if the narrator says it in that beat or it is in the facts below.
+- A chart, a ledger or a timeline needs a number or a date from the facts in every item, and all bars of one chart must measure the same thing in the same unit.
+- quote_card and document_highlight show only the quotations listed below, copied word for word.
 
 For each beat:
 - sentences: the sentence ids, in order.
@@ -16,8 +18,14 @@ For each beat:
 
 Also give music_mood: one short phrase for the feel of this section.
 
+The article's figures:
+$figures
+
 Sentences (id, seconds on screen, text, hint):
 $sentences
 
 Facts and analysis this section may show (id: statement):
 $facts
+
+Quotations this section may show word for word:
+$quotes

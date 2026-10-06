@@ -2,9 +2,10 @@
 description: chapters from the script's sections, show-notes sources in order with links checked."""
 import requests
 
+from ...textfix import source_dashes
 from .blog import used_sources
-from .common import (SUBSTACK_URL, Rules, call, canonical_url, check_text, episode, lines, linked, load, material,
-                     prompt)
+from .common import (SUBSTACK_URL, Rules, call, canonical_url, check_text, clean_item, episode, lines, linked, load, material,
+                     numbers_in, prompt, same_text)
 
 S = {"type": "string"}
 IDS = {"type": "array", "items": S}
@@ -33,11 +34,24 @@ def write(job, ctx, log):
     used = _script_facts(script)
     (t_lo, t_hi), (g_lo, g_hi) = st["titles"], st["tags"]
     task = prompt("metadata", titles_min=t_lo, titles_max=t_hi, title_max=st["title_max_chars"] + 1, tags_min=g_lo, tags_max=g_hi,
-                  promise=script["promise"], thesis=script["thesis"], hook=f"{hook['event_date']}: {hook['event']}",
-                  outline="; ".join(f"{s['n']}. {s['name']}" for s in script["sections"]), facts=lines(used, facts, 160))
+                  title=script.get("title") or "(none)", promise=script["promise"], thesis=script["thesis"],
+                  hook=hook.get("opening") or f"{hook['event_date']}: {hook['event']}",
+                  outline="; ".join(f"{s['n']}. {s.get('chapter') or s['name']}" for s in script["sections"]), facts=lines(used, facts, 160))
+
+    def fix(a):
+        for x in a["titles"] + a["hook_lines"]:
+            clean_item(x)                               # ids out of the text, "95%", British spelling
+            x["facts"] = [f for f in x["facts"] if f in facts]
 
     def check(a):
         out = []
+        # P-07: a real choice of titles, and never the profile's own example.
+        for x in a["titles"]:
+            if any(same_text(x["text"], ex) for ex in rules.title_examples):
+                out.append(f'title "{x["text"][:50]}" is the example from the voice profile; write a new one')
+        stacks = [tuple(numbers_in(x["text"])) for x in a["titles"]]
+        if len(a["titles"]) > 1 and len(set(stacks)) == 1:
+            out.append("every title uses the same numbers; give titles with different numbers so there is a real choice")
         if not t_lo <= len(a["titles"]) <= t_hi:
             out.append(f"there must be {t_lo} to {t_hi} titles")
         if not 2 <= len(a["hook_lines"]) <= 3:
@@ -56,7 +70,7 @@ def write(job, ctx, log):
             out.append(f"the tags are longer than {st['tags_max_chars']} characters in total")
         return out
 
-    answer, problems = call(ctx, "spinoffs-metadata", task, META, log, ch, num_predict=1500, check=check)
+    answer, problems = call(ctx, "spinoffs-metadata", task, META, log, ch, num_predict=1500, check=check, fix=fix)
     ctx["spin_meta"] = {"answer": answer or {"titles": [], "hook_lines": [], "tags": []}, "problems": problems}
 
 
@@ -84,8 +98,10 @@ def build(job, ctx, log):
 
     chapters, t = [], 0.0
     for sec in script["sections"]:
-        chapters.append({"time": _stamp(t), "name": sec["name"]})
-        t += sum(s["words"] for s in script["sentences"] if s["section"] == sec["n"]) / st["wpm"] * 60
+        length = sum(s["words"] for s in script["sentences"] if s["section"] == sec["n"]) / st["wpm"] * 60
+        if length > 0:                                   # a section with nothing said is not a chapter (P-08)
+            chapters.append({"time": _stamp(t), "name": sec.get("chapter") or sec["name"]})   # the viewer-facing name (S-15)
+        t += length
         if sec["n"] == script["sponsor_after"]:
             t += 60
     sources = []
@@ -98,17 +114,22 @@ def build(job, ctx, log):
     d = [x["text"] for x in m["hook_lines"]] + ["", f"The full essay: {url}", "", "CHAPTERS (provisional; final times come from the finished video)"]
     d += [f"{c['time']} {c['name']}" for c in chapters] + ["", "SOURCES"]
     for i, s in enumerate(sources, 1):
-        mark = "" if s["link"] == "ok" else f" [{s['link']}]"
+        mark = "" if s["link"] == "ok" or s["link"].startswith("couldn't check") else f" [{s['link']}]"
         text = s["text"]
         for u in s["urls"]:
             text = text.replace(u, "").strip()
-        d.append(f"{i}. {text}{(' ' + s['urls'][0]) if s['urls'] else ''}{mark}")
+        d.append(f"{i}. {source_dashes(text)}{(' ' + s['urls'][0]) if s['urls'] else ''}{mark}")      # X-05
     d += ["", "CREDITS", "[CREDITS: filled at publish-prep from assets.csv]", "", "[SPONSOR: placeholder, removed if there is no sponsor]"]
     folder = episode(ctx) / "spinoffs"
     folder.mkdir(exist_ok=True)
     (folder / "youtube_description.txt").write_text("\n".join(d) + "\n")
 
-    flags = [f"Source {s['n']}: {s['link']}" for s in sources if s["link"] != "ok"]
+    # P-09: a site that refuses automatic checks is not a problem with the source; say it once.
+    blocked = [s for s in sources if s["link"].startswith("couldn't check")]
+    flags = [f"Source {s['n']}: {s['link']}" for s in sources if s["link"] != "ok" and s not in blocked]
+    if blocked:
+        flags.append(f"{len(blocked)} source link(s) could not be checked automatically (the sites refuse automatic visits): "
+                     f"sources {', '.join(str(s['n']) for s in blocked)}. Open each by hand once.")
     if url == SUBSTACK_URL:
         flags.append("No canonical_url in the episode's metadata.yaml: the essay link is a placeholder everywhere.")
     if len(chapters) < 3:

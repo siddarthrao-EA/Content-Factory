@@ -4,5 +4,7 @@ Rules:
 - Follow the channel voice profile exactly, including its Treatment section.
 - State only facts from the fact list you are given. Never add facts, numbers, dates or names from your own knowledge.
 - Write numbers as digits ("€35 million", "1848", "7 percent") so they can be checked.
+- Dates are written day first: "1 August 2012".
 - Never use dashes as punctuation. Use a full stop, a comma, a colon or brackets.
+- Ids such as F012 or A034 go only in the id lists, never inside a sentence.
 - Answer only with JSON in the requested structure.

@@ -1,6 +1,7 @@
 #!/bin/zsh
-# Content Factory — Mac command. Everything heavy runs on the HP (Rev 5 §2).
-#   factory start <channel> <file.docx | test> [--replace]
+# Content Factory: Mac command. Everything heavy runs on the HP (Rev 5 §2).
+#   factory start <channel> <file.docx | test> [--replace] [--url=<address of the essay>]
+#   factory start <channel> <epNN> --from=<stage> [--url=<address of the essay>]
 #   factory status
 set -u
 HP_BIN='~/repos/Content-Factory/bin/factory-hp'
@@ -20,7 +21,7 @@ watch_run() {   # runs in the background; exits once the run needs attention
     if line=$("${SSH[@]}" "$HP_BIN status --short $run_id" 2>/dev/null); then
       fails=0
       st=${line%%|*}; msg=${line#*|}
-      print -r -- "$(date '+%F %T') $run_id: $st — $msg"
+      print -r -- "$(date '+%F %T') $run_id: $st: $msg"
       case $st in
         done)      notify "Run finished" "$msg"; return ;;
         stopped)   notify "Run stopped" "$msg"; return ;;
@@ -39,9 +40,9 @@ watch_run() {   # runs in the background; exits once the run needs attention
 
 case ${1:-} in
   start)
-    if (( $# < 3 || $# > 4 )); then echo "Usage: factory start <channel> <file.docx | test> [--replace]"; exit 1; fi
+    if (( $# < 3 )); then echo "Usage: factory start <channel> <file.docx | epNN | test> [--replace] [--from=<stage>] [--url=<address>]"; exit 1; fi
     extra=""
-    (( $# == 4 )) && extra=" ${(q)4}"
+    for arg in "${@:4}"; do extra+=" ${(q)arg}"; done      # every extra option, each quoted for the HP's shell
     out=$("${SSH[@]}" "$HP_BIN start ${(q)2} ${(q)3}$extra"); rc=$?
     print -r -- "$out"
     (( rc == 0 )) || exit $rc
@@ -49,7 +50,7 @@ case ${1:-} in
     mkdir -p "${WATCH_LOG:h}"
     # No Terminal input, output to the watcher log, detached from this window.
     nohup "$0" _watch "$run_id" </dev/null >>"$WATCH_LOG" 2>&1 &!
-    echo "Watching $run_id — you'll get a notification when it finishes or needs you."
+    echo "Watching $run_id. You'll get a notification when it finishes or needs you."
     ;;
   status)
     "${SSH[@]}" "$HP_BIN status"
@@ -58,7 +59,7 @@ case ${1:-} in
     watch_run "$2"
     ;;
   *)
-    echo "Usage: factory start <channel> <file.docx | test> [--replace]  |  factory status"
+    echo "Usage: factory start <channel> <file.docx | epNN | test> [--replace] [--from=<stage>] [--url=<address>]  |  factory status"
     exit 1
     ;;
 esac

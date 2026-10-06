@@ -2,8 +2,8 @@ Write one post for X from the idea below. It is written from scratch for X, not 
 
 Readers: practitioners. One precise insight, complete in itself.
 
-- text: the post. At most $max_chars characters, counting spaces.
-- facts and analysis: the ids of every item the post relies on.
+- text: the post. At most $max_chars characters, counting spaces. No ids in it.
+- facts and analysis: the ids of every item the post relies on. The ids go here and only here.
 
 The idea: $takeaway
 

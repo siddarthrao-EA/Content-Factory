@@ -1,4 +1,4 @@
-"""Stage 2 — Script (Rev 5 §7.3; profile v1.1). Runs straight after Ingest, from the Ingest file only.
+"""Stage 2: Script (Rev 5 §7.3; profile v1.1). Runs straight after Ingest, from the Ingest file only.
 
 plan -> section-NN (one per planned section) -> editor -> apply -> report -> save
 """

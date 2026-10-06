@@ -1,0 +1,22 @@
+# Keeps the HP's processor turbo mode off after every restart (Rev 6.1 X-08).
+# Turbo is the cause of the heat spikes: with it off, renders peak at 57 to 65 °C.
+#
+# Install once, on the HP (asks for your password):
+#   sudo cp ~/repos/Content-Factory/setup/hp/no-turbo.service /etc/systemd/system/no-turbo.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now no-turbo
+# Check (prints 1 when turbo is off):
+#   cat /sys/devices/system/cpu/intel_pstate/no_turbo
+# Undo:
+#   sudo systemctl disable --now no-turbo && echo 0 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo
+
+[Unit]
+Description=Turn Intel turbo mode off (Content Factory)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'echo 1 > /sys/devices/system/cpu/intel_pstate/no_turbo'
+
+[Install]
+WantedBy=multi-user.target

@@ -7,7 +7,7 @@ from pathlib import Path
 from ... import ollama
 from ...gitsave import save as git_save
 from ..intake.common import channel_repo, read_yaml, write_yaml
-from .common import NEXT, settings, words_of
+from .common import NEXT, settings, spoken_words, words_of
 
 SPONSOR = "[SPONSOR SLOT · about 60 seconds · not counted in the word budget]"
 
@@ -30,17 +30,17 @@ def report(job, ctx, log):
         if n <= p["sponsor_after"]:
             words_before_sponsor += w
         for i, s in enumerate(sec["sentences"], 1):
-            sentences.append({"id": f"S{n:02d}-{i:02d}", "section": n, **s, "words": len(s["text"].split())})
-    total = sum(s["words"] for s in sentences if NEXT not in s["text"]) or 1
+            sentences.append({"id": f"S{n:02d}-{i:02d}", "section": n, **s, "words": spoken_words(s["text"])})
+    total = sum(s["words"] for s in sentences) or 1          # spoken words: a figure counts as the words it takes to say
     share = words_before_sponsor / total
     lo, hi = st["sponsor_window"]
     if not st["words"][0] <= total <= st["words"][1]:
-        flags.append(f"Total length {total} words (~{total / st['wpm']:.1f} min); the target is {st['words'][0]} to {st['words'][1]}.")
+        flags.append(f"Total length {total} spoken words (~{total / st['wpm']:.1f} min); the target is {st['words'][0]} to {st['words'][1]}.")
     if not lo <= share <= hi:
         flags.append(f"The sponsor slot now falls {share:.0%} of the way through (target {lo:.0%} to {hi:.0%}).")
 
     data = {"episode_id": ctx["episode_id"], "run_id": job.run_id, "created": datetime.now().isoformat(timespec="seconds"),
-            "thesis": p["thesis"], "promise": p["promise"], "hooks": p["hooks"], "chosen_hook": p["chosen_hook"],
+            "thesis": p["thesis"], "title": p.get("title", ""), "promise": p["promise"], "order_reason": p.get("order_reason", ""), "hooks": p["hooks"], "chosen_hook": p["chosen_hook"],
             "why": p["why"], "sections": [{"n": i + 1, **{k: v for k, v in s.items() if k != "facts"},
                                            "facts": s["facts"]} for i, s in enumerate(p["sections"])],
             "sponsor_after": p["sponsor_after"], "sentences": sentences, "words": total,
@@ -49,23 +49,26 @@ def report(job, ctx, log):
     (ep / "script.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
     md = [f"# Script: {ctx['episode_id']}", "",
-          f"- **Promise:** {p['promise']}", f"- **Thesis:** {p['thesis']}",
-          f"- **Length:** {total:,} words, about {total / st['wpm']:.1f} minutes at {st['wpm']} wpm (sponsor slot extra)",
+          f"- **Title (screen):** {p.get('title', '')}", f"- **Promise (spoken):** {p['promise']}", f"- **Thesis:** {p['thesis']}",
+          f"- **Length:** {total:,} spoken words, about {total / st['wpm']:.1f} minutes at {st['wpm']} wpm (sponsor slot extra). "
+          "Figures are counted as the words it takes to say them.",
           f"- **Edits by the editor pass:** {len(data['edits'].get('accepted', []))} applied, "
           f"{len(data['edits'].get('rejected', []))} rejected", "", "## Hooks", ""]
     for h in p["hooks"]:
         chosen = " **(used)**" if h["id"] == p["chosen_hook"] else ""
-        md.append(f"- **{h['id']}**{chosen}: {h['event_date']}: {h['event']} Consequence: {h['consequence']} "
+        md.append(f"- **{h['id']}**{chosen}: {h.get('opening') or h['event_date'] + ': ' + h['event']} Consequence: {h['consequence']} "
                   f"Ruled out: {h['ruled_out']} Bridge: {h['bridge']}")
     md += ["", f"Why {p['chosen_hook']}: {p['why']}", "", f"## Flags ({len(flags)})", ""]
     md += [f"- {x}" for x in flags] or ["- None"]
     for n, (meta, sec) in enumerate(zip(p["sections"], secs), 1):
         w = words_of(sec["sentences"])
-        md += ["", f"## {n}. {meta['name']} ({w} words, ~{w / st['wpm'] * 60:.0f} s; budget {meta['words']})", "",
+        md += ["", f"## {n}. {meta['name']} (chapter: {meta.get('chapter', meta['name'])}; {w} words, ~{w / st['wpm'] * 60:.0f} s; budget {meta['words']})", "",
                f"*{meta['purpose']}*", ""]
         for s in [x for x in sentences if x["section"] == n]:
             tags = ", ".join(s["facts"] + s["analysis"]) or "no facts"
-            md.append(f"**{s['id']}** {s['text']}  \n<small>{s['visual']['kind']}: {s['visual']['see']} · {tags}</small>")
+            v = s["visual"]
+            hint = f"{v.get('show', 'hint')}: {v.get('what') or v.get('see') or '(no hint)'}"
+            md.append(f"**{s['id']}** {s['text']}  \n<small>{v['kind']} · {hint} · {tags}</small>")
             md.append("")
         if n == p["sponsor_after"]:
             md += [f"> {SPONSOR}", ""]
