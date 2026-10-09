@@ -139,8 +139,22 @@ for n in ctx["sb_sections"]:
         model.answers.append({"music_mood": "", "beats": [B(g, "kinetic_text", text="A line that lands") if i % 2 else
                                                           B(g, "thesis_card", text="A line that lands on a dark band") for i, g in enumerate(groups)]})
     steps.beats(job, ctx, log, n)
+# a beat the planner could not give a template becomes a text card of its own narration, never a "template needed" card
+nb = ctx["sb_beats"]["1"]["beats"][0]
+nb["template"], nb["text"], nb["title"], nb["items"] = "template_needed", "A montage of logos", "", []
+nb_ids = list(nb["sentences"])
 steps.checks(job, ctx, log)
 tl = ctx["sb_timeline"]
+_by = {x["id"]: x for x in ld("script.json")["sentences"]}
+tc = next(b for b in tl if b.get("sentences") == nb_ids)
+eq(tc["template"], "text_card"); eq(tc["wanted"], "template_needed")
+eq(tc["text"], steps.narration_lines(nb_ids, _by)[0]); hasnt(tc["text"], "montage")
+assert len(tc["items"]) == len(nb_ids[:3]) - 1 and all(x in " ".join(_by[i]["text"] for i in nb_ids) for x in tc["items"][:1])
+has("\n".join(ctx["sb_flags"]), "template needed: A montage of logos")                                        # still told what was wanted
+eq(steps.narration_lines(["a", "b", "c", "d"], {k: {"text": f"Line {k}."} for k in "abcd"}), ["Line a.", "Line b.", "Line c."])
+eq(steps.narration_lines(["a"], {"a": {"text": "The end. [NEXT EPISODE]"}}), ["The end."])
+eq(steps.narration_lines(["a"], {"a": {"text": "word " * 80}})[0].endswith("..."), True)
+eq(steps.narration_lines(["zz"], {}), [])                                                                         # no narration: the placeholder stays
 f3 = next(b for b in tl if b.get("figure") == 3)
 eq(f3["template"], "figure_diagram"); eq(f3["stages"][0]["at"], 0.0); assert f3["stages"][1]["at"] > 5 and f3["stages"][-1]["at"] < f3["seconds"]
 f5 = next(b for b in tl if b.get("figure") == 5)

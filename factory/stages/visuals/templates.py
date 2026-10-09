@@ -593,6 +593,30 @@ class PlaceholderCard(Beat):
         self.go(0.5, *parts)
 
 
+class TextCard(Beat):
+    """What a beat shows when no template fits it: its own narration as plain text, so the screen still says
+    what the voice says. Placed by the engine, never picked by the model (Rev 6.3)."""
+
+    def build(self):
+        w = CONTENT_W - 140
+        main = self.para(self.body or "…", 54, w, serif=True, weight="medium", max_lines=5)
+        rest = [self.para(x, 32, w, self.th.slate, max_lines=3) for x in self.items[:2]]
+        self.place(main, M + 70, 200, "topleft")
+        y = 200 + main.height * U + 38
+        for r in rest:
+            self.place(r, M + 70, y, "topleft")
+            y += r.height * U + 38
+        block = VGroup(main, *rest)
+        block.shift(DOWN * block.get_center()[1])                  # centred on the frame, whatever the real heights were
+        top, bottom = H / 2 - block.get_top()[1] * U, H / 2 - block.get_bottom()[1] * U
+        bar = self.rule(M + 20, top + 6, M + 20, bottom - 6, self.th.accent, 7)
+        self.open_with(rt=0.3)
+        self.go(0.5, Create(bar))
+        self.go(0.8, FadeIn(main, shift=UP * 0.1))
+        for r in rest:
+            self.go(0.5, FadeIn(r, shift=UP * 0.06))
+
+
 class SponsorCard(Beat):
     DARK = True
 
@@ -641,6 +665,6 @@ TEMPLATES = {
     "document_highlight": DocumentHighlight, "photo_frame": PhotoFrame, "role_triptych": RoleTriptych,
     "provenance_tag": ProvenanceTag, "chapter_card": ChapterCard, "source_card": SourceCard,
     "event_card": EventCard, "figure_diagram": FigureDiagram, "figure_frame": FigureFrame,
-    "placeholder_card": PlaceholderCard, "sponsor_card": SponsorCard, "end_screen": EndScreen,
+    "placeholder_card": PlaceholderCard, "text_card": TextCard, "sponsor_card": SponsorCard, "end_screen": EndScreen,
     "brand_intro_outro": BrandIntroOutro,
 }

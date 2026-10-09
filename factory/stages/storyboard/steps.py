@@ -19,6 +19,23 @@ from . import figures as fig
 
 PROMPTS = Path(__file__).parent / "prompts"
 NEEDED = "template_needed"
+TEXT_CARD_LINES, TEXT_CARD_CHARS = 3, 190
+
+
+def narration_lines(ids, by_id, limit=TEXT_CARD_CHARS):
+    """What a text card shows when no template fits a beat: its own narration, a few sentences, whole where
+    they fit. Nothing is written for the screen, so every number on it is one the narrator says."""
+    out = []
+    for sid in ids:
+        t = " ".join(by_id.get(sid, {}).get("text", "").replace("[NEXT EPISODE]", "").split())
+        if not t:
+            continue
+        if len(t) > limit:
+            t = t[:limit].rsplit(" ", 1)[0].rstrip(",;: ") + "..."
+        out.append(t)
+        if len(out) == TEXT_CARD_LINES:
+            break
+    return out
 SPONSOR_S = 60
 
 
@@ -498,9 +515,18 @@ def checks(job, ctx, log):
                 else:
                     flags.append(f"Figure {b['figure']} is shown as the article's own image, framed: its diagram description "
                                  f"failed the checks ({b.get('fallback') or 'no usable answer'}).")
-            add(template="placeholder_card" if failed else b["template"], placed_by="model", wanted=b["template"],
+            title, text, items = b["title"], b["text"], [x for x in b["items"] if x.strip()]
+            template = b["template"]
+            if failed:
+                # A beat nothing fits is shown as a text card of its own narration, never a "template needed" card;
+                # only a beat with no narration at all stays a placeholder.
+                lines = narration_lines(ids, by_id)
+                template = "text_card" if lines else "placeholder_card"
+                if lines:
+                    title, text, items = "", lines[0], lines[1:]
+            add(template=template, placed_by="model", wanted=b["template"],
                 start=round(start, 3), end=round(end, 3), seconds=round(end - start, 3), section=n, sentences=ids,
-                title=b["title"], text=b["text"], items=[x for x in b["items"] if x.strip()], facts=f_ids, analysis=a_ids,
+                title=title, text=text, items=items, facts=f_ids, analysis=a_ids,
                 provenance_tag=tag, problems=b.get("problems", []), **extra)
             if b["template"] == NEEDED:
                 flags.append(f"Beat at {ids[0]}: template needed: {b['text'][:140]}")
@@ -538,12 +564,13 @@ def checks(job, ctx, log):
     for b in model_beats:
         counts[b["template"]] = counts.get(b["template"], 0) + 1
     placeholders = counts.get("placeholder_card", 0)
-    if model_beats and placeholders / len(model_beats) > 0.2:
-        flags.append(f"{placeholders} of {len(model_beats)} beats are placeholders: the plan needs another pass before Visuals.")
+    fallbacks = placeholders + counts.get("text_card", 0)
+    if model_beats and fallbacks / len(model_beats) > 0.2:
+        flags.append(f"{fallbacks} of {len(model_beats)} beats fell back to a text card or placeholder: the plan needs another pass before Visuals.")
     ctx["sb_timeline"] = timeline
     ctx["sb_flags"] = flags
     ctx["sb_counts"] = counts
-    log.info("Timeline: %d beats (%d planned by the model, %d placeholders), %d flags", len(timeline), len(model_beats), placeholders, len(flags))
+    log.info("Timeline: %d beats (%d planned by the model, %d text cards, %d placeholders), %d flags", len(timeline), len(model_beats), counts.get("text_card", 0), placeholders, len(flags))
 
 
 def lists(job, ctx, log):
@@ -555,7 +582,7 @@ def lists(job, ctx, log):
     facts = {f["id"]: f for f in ing["facts"]}
     assets, data, k = [], [], 0
     for b in ctx["sb_timeline"]:
-        if b["placed_by"] != "model" or b["template"] == "placeholder_card":
+        if b["placed_by"] != "model" or b["template"] in ("placeholder_card", "text_card"):
             continue
         needs = m["templates"][b["template"]].get("needs")
         if needs in ("document", "image"):
@@ -632,7 +659,7 @@ def report(job, ctx, log):
             section = b["section"]
             md += [f"### Section {section}: {ctx['sb_beats'][str(section)]['name']}  ", f"*music: {moods.get(section) or 'none suggested'}*", ""]
         head = f"**{b['beat']}** · {_clock(b['start'])} to {_clock(b['end'])} ({b['seconds']:.0f} s) · `{b['template']}`"
-        if b["template"] == "placeholder_card":
+        if b["template"] in ("placeholder_card", "text_card"):
             head += f" (wanted: {b['wanted']})"
         md.append(head + f" · {', '.join(b['sentences'])}  ")
         if b["title"]:
@@ -661,7 +688,7 @@ def report(job, ctx, log):
     meta["stage"] = "storyboard-done"
     meta["updated"] = created
     write_yaml(ep / "metadata.yaml", meta)
-    ctx["sb_summary"] = {"beats": len(tl), "placeholders": counts.get("placeholder_card", 0), "assets": len(ls["assets"]),
+    ctx["sb_summary"] = {"beats": len(tl), "placeholders": counts.get("placeholder_card", 0), "text_cards": counts.get("text_card", 0), "assets": len(ls["assets"]),
                          "flags": len(flags), "minutes": round(model_s / 60)}
 
 
@@ -670,5 +697,5 @@ def save(job, ctx, log):
     ep = episode(ctx)
     head = git_save(repo, ep.relative_to(repo).as_posix(), f"{ctx['episode_id']}: Storyboard (run {job.run_id})", log)
     c = ctx["sb_summary"]
-    ctx["summary"] = (f"{ctx['episode_id']} Storyboard done: {c['beats']} beats ({c['placeholders']} placeholders), {c['assets']} assets to get, "
+    ctx["summary"] = (f"{ctx['episode_id']} Storyboard done: {c['beats']} beats ({c['text_cards']} text cards, {c['placeholders']} placeholders), {c['assets']} assets to get, "
                       f"{c['flags']} flags, {c['minutes']} min of model time. Review: {ep.name}/storyboard.md (saved to GitHub, {head})")

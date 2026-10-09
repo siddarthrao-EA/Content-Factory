@@ -16,6 +16,7 @@
  "chapter_card": [ 2.5, {  "title": "The Economic Boundary" }],
  "source_card": [ 8, {  "title": "Sources (1 of 2)",  "first": 1,  "items": [   "MIT Project NANDA, The GenAI Divide: State of AI in Business 2025 (2025)",   "RAND Corporation, enterprise AI project outcomes analysis (2025)",   "Gartner, survey of 782 infrastructure and operations leaders (April 2026)",   "Boston Consulting Group, The Widening AI Value Gap (2025)",   "Frank H. Knight, Risk, Uncertainty, and Profit (1921), Part III",   "John Stuart Mill, Principles of Political Economy (1848), Book V, Chapter XI",   "Regulation (EU) 2024/1689 (the EU AI Act), Article 14, Human Oversight"  ] }],
  "placeholder_card": [ 5, {  "text": "A montage of logos from BCG, RAND Corporation, and Gartner.",  "wanted": "template_needed",  "tag": "Source: Boston Consulting Group, Build for the Future" }],
+ "text_card": [ 8, {  "text": "A manual review of one call in fifty cannot show that the other forty-nine went well.",  "items": [   "The regulator now expects evidence for every customer, not for a sample.",   "A reviewer can sample calls, but cannot read them all."],  "tag": "Analysis" }],
  "sponsor_card": [ 5, {}],
  "end_screen": [ 8, {}],
  "brand_intro_outro": [ 4, {  "title": "95%. 80%. 28%. Why 'autonomous' AI keeps failing" }],
