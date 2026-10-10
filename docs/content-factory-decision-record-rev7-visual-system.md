@@ -14,6 +14,7 @@
 | D5 | **Both a light and a dark mode**, built around a Ferrari-style red. Exact values and the roles of each mode are open (section 3). |
 | D6 | **References are for principles, not copying.** Economist Style Guide: writing, numbers, journalistic rigour, basic colours and chart principles. ByteByteGo System Design: visual language. Two object-oriented design books: technical content and vocabulary. PolyMatter: transitions, cards, graphs and relationship diagrams (frames to be supplied). |
 | D7 | **Order of design work:** colour roles, type scale, spacing grid, icon set, shared components, about 10 visual families that every stage can name. Templates are then derived from these. No engine change before the design is final. |
+| D8 | **Light mode is the base for write-ups and for the video** (2026-10-10, later the same day). Whether dark survives at all, for example as emphasis cards, is open. |
 
 ## 2. Findings from the ep01 and ep02 visuals that shaped this
 
