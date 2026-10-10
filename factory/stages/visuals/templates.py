@@ -704,3 +704,16 @@ TEMPLATES = {
     "placeholder_card": PlaceholderCard, "text_card": TextCard, "sponsor_card": SponsorCard, "end_screen": EndScreen,
     "brand_intro_outro": BrandIntroOutro, "components_board": ComponentBoard,
 }
+
+
+def _families():
+    """The Rev 7 families replace the older templates of the same job. The old names stay as aliases, so storyboards
+    already on disk (ep01, ep02) draw in the new look when Visuals is run again."""
+    from families import FAMILY_TEMPLATES as F
+    TEMPLATES.update(F)
+    TEMPLATES.update({"big_number": F["number"], "event_card": F["event"], "timeline": F["event"],
+                      "thesis_card": F["statement"], "kinetic_text": F["statement"], "text_card": F["statement"],
+                      "quote_card": F["evidence"], "photo_frame": F["slot"], "brand_intro_outro": F["intro_card"]})
+
+
+_families()

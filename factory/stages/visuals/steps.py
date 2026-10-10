@@ -43,7 +43,7 @@ def load_theme(channel) -> dict:
 def code_version() -> str:
     """Changes whenever the drawing code changes, so every clip is rendered again after a template edit."""
     h = hashlib.sha1()
-    for name in ("kit.py", "templates.py", "worker.py"):
+    for name in ("kit.py", "components.py", "families.py", "templates.py", "worker.py"):
         h.update((HERE / name).read_bytes())
     return h.hexdigest()[:12]
 

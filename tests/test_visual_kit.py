@@ -20,3 +20,12 @@ for token in ('"caption": 28', '"label": 36', '"title": 48', '"statement": 64', 
 theme = (Path(__file__).resolve().parent.parent / "docs" / "design" / "datadomine-theme-v1.yaml").read_text()
 assert "min_px: 28" in theme
 print("visual kit: all tests pass")
+
+# WP 2: every family and card class is registered, and the old template names still resolve (reruns on stored storyboards)
+fam = (ICONS.parent / "families.py").read_text()
+for name in ("statement", "number", "event", "evidence", "slot", "intro_card", "chapter_card", "source_card", "sponsor_card", "end_screen", "next_episode_card"):
+    assert f'"{name}":' in fam, name
+tpl = (ICONS.parent / "templates.py").read_text()
+for old in ("big_number", "event_card", "timeline", "thesis_card", "kinetic_text", "text_card", "quote_card", "photo_frame", "brand_intro_outro"):
+    assert f'"{old}":' in tpl, old
+print("visual families: registered")
