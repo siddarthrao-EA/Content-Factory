@@ -188,3 +188,5 @@ Written 2026-10-10 as `docs/content-factory-build-plan-visual-system.md`, for Si
 - **D20.** The accent is red everywhere in the video, including the brand cards. The website style (amber) is rethought later, separately.
 - **D21.** The chrome cards (chapter, source, intro, sponsor, end screen, next episode) are drawn first as `docs/design/chrome-cards-v0.png` and built only after Siddarth approves them.
 - **D22.** Episode 3 is coming from Siddarth. How it is used in the confirming run (full run, or only a rerun from Storyboard) is still to be decided with him.
+- **D23.** The chrome cards in `docs/design/chrome-cards-v0.png` are approved as drawn (2026-10-10).
+- **D24.** Episode 3 is "The Architecture of Trust", chosen because it is visually richer and so tests the new families better. Its docx is in `factory/inbox/datadomine` on Siddarth's Mac, which this sandbox cannot see. It is started from the Mac with `factory start datadomine <file.docx>` when the build is installed.
