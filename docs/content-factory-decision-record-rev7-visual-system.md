@@ -23,6 +23,9 @@
 | D14 | **A concept with no icon gets a plain labelled box**, never an icon from another set. |
 | D15 | **Active look: red fill icon** (inactive: regular weight in ink). |
 | D16 | **Shared components accepted as drawn** (2026-10-10): chips red with white text, the mono tag line under a node label, the image slot as a labelled neutral frame. |
+| D17 | **The ten visual families accepted** as drawn (2026-10-10). |
+| D18 | **A failed beat drops to Statement, or to Slot for a person or place; never a placeholder card.** |
+| D19 | **Statement size:** serif 96 for 8 words or fewer, 64 for longer text. |
 
 ## 2. Findings from the ep01 and ep02 visuals that shaped this
 
@@ -175,3 +178,7 @@ Outside the families, as chrome: chapter card, source cards, intro and outro, sp
 **Existing templates:** big_number and cost_accumulator to Number; event_card and timeline to Event and timeline; bar_chart to Chart; process_flow to Process; concept_diagram, architecture_evolve and figure_diagram to Structure; role_triptych to Comparison; thesis_card, kinetic_text and text_card to Statement; quote_card and document_highlight to Evidence; photo_frame and figure_frame to Slot; placeholder_card is retired.
 
 **New to build:** Ranking, Comparison, Slot (as designed), a line chart, Process gate, block and bypass, a pictogram variant of Number. Every existing template is re-themed to the light base, red highlight, the six type sizes and the grid.
+
+## 13. Build plan
+
+Written 2026-10-10 as `docs/content-factory-build-plan-visual-system.md`, for Siddarth's OK. Nothing is built until he approves it.
