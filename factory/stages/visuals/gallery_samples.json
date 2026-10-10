@@ -446,5 +446,84 @@
   {
    "text": "The Architecture of Trust"
   }
+ ],
+ "chart": [
+  9,
+  {
+   "title": "Trust in self-driving cars",
+   "measure": "US drivers who would trust a fully self-driving car, %",
+   "items": [
+    "2022: 15%",
+    "2023: 9%",
+    "2024: 9%",
+    "2025: 13%"
+   ],
+   "marker": {
+    "at": "2023",
+    "label": "Cruise incident"
+   },
+   "tag": "Source: AAA annual survey"
+  }
+ ],
+ "chart#bars": [
+  8,
+  {
+   "title": "Share of AI projects that fail",
+   "measure": "Per cent of projects",
+   "items": [
+    "MIT Project NANDA: 95%",
+    "RAND Corporation: 80%",
+    "Gartner: 72%",
+    "McKinsey: 28%"
+   ],
+   "tag": "Source: published surveys"
+  }
+ ],
+ "comparison": [
+  9,
+  {
+   "title": "Two ways to decide",
+   "measure": "Manual review vs full coverage",
+   "items": [
+    "Manual sample | 2% of calls reviewed | 98% unseen | Evidence: a sample",
+    "Full coverage | 100% of calls read | Humans see flags | Evidence: every case"
+   ],
+   "icons": [
+    "person",
+    "ai"
+   ],
+   "active": 1,
+   "tag": "Source: Old Street Mutual brief"
+  }
+ ],
+ "comparison#three": [
+  9,
+  {
+   "title": "What each role must decide",
+   "items": [
+    "Architect | Draws the boundary",
+    "Engineer | Builds the gate",
+    "Principal | Signs off go-live"
+   ],
+   "active": 0,
+   "tag": "Analysis"
+  }
+ ],
+ "ranking": [
+  10,
+  {
+   "title": "Five controls, ranked",
+   "measure": "Most to least effective at preventing harm",
+   "top_label": "Most effective",
+   "bottom_label": "Least effective",
+   "items": [
+    "Eliminate | Do not build the capability",
+    "Substitute | Route to a lower-risk method",
+    "Engineer | Guardrails in the execution path",
+    "Govern | Policy, review, escalation",
+    "Redress | Compensation once harm has occurred"
+   ],
+   "tag": "Source: CDC NIOSH, hierarchy of controls"
+  }
  ]
 }

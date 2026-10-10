@@ -29,3 +29,16 @@ tpl = (ICONS.parent / "templates.py").read_text()
 for old in ("big_number", "event_card", "timeline", "thesis_card", "kinetic_text", "text_card", "quote_card", "photo_frame", "brand_intro_outro"):
     assert f'"{old}":' in tpl, old
 print("visual families: registered")
+
+# WP 3: the data families, and the old chart and triptych names point to them
+data = (ICONS.parent / "data_families.py").read_text()
+for name in ("chart", "comparison", "ranking"):
+    assert f'"{name}":' in data, name
+for old in ("bar_chart", "cost_accumulator", "role_triptych"):
+    assert f'"{old}":' in tpl, old
+sys.path.insert(0, str(ICONS.parent))
+import math                                                                      # the tick rule needs no Manim: test it by source
+ns = {"math": math}
+exec(data[data.index("def nice_ticks"):data.index("def fmt_tick")], ns)
+assert ns["nice_ticks"](15) == (5, 15) and ns["nice_ticks"](17.3)[1] == 20 and ns["nice_ticks"](95)[1] == 100, ns["nice_ticks"](15)
+print("visual data families: registered")
