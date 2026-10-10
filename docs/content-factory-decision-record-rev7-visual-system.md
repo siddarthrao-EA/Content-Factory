@@ -182,3 +182,9 @@ Outside the families, as chrome: chapter card, source cards, intro and outro, sp
 ## 13. Build plan
 
 Written 2026-10-10 as `docs/content-factory-build-plan-visual-system.md`, for Siddarth's OK. Nothing is built until he approves it.
+
+## 14. Decisions made on 2026-10-10 after the build plan
+
+- **D20.** The accent is red everywhere in the video, including the brand cards. The website style (amber) is rethought later, separately.
+- **D21.** The chrome cards (chapter, source, intro, sponsor, end screen, next episode) are drawn first as `docs/design/chrome-cards-v0.png` and built only after Siddarth approves them.
+- **D22.** Episode 3 is coming from Siddarth. How it is used in the confirming run (full run, or only a rerun from Storyboard) is still to be decided with him.

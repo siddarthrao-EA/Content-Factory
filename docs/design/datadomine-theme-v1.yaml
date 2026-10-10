@@ -1,0 +1,39 @@
+# DataDomine: the look of the video, Rev 7 (draft for DataDomine/theme/theme.yaml). Colour roles and sizes: docs/design/.
+# Light base with a red highlight (D8, D9). Nothing the viewer reads is smaller than min_px (D10).
+
+colours:
+  base: "#F6F4EF"        # paper: the light base
+  ink: "#111113"         # text and the default drawing colour
+  accent: "#D40000"      # Rosso: the thing being discussed now (the only accent)
+  secondary: "#5A5D63"   # text 2: measure lines, source lines, captions
+  surface: "#FFFFFF"     # cards
+  line: "#D9D6CF"        # rules and borders
+  grey: "#8A8D93"        # context and inactive data
+  steel: "#4F6272"       # a second series
+  tint: "#EFEDE6"        # zone fill
+
+fonts:
+  serif: IBM Plex Serif  # numbers, statements, quotations
+  sans: Inter            # titles, labels, body
+  mono: IBM Plex Mono    # measure lines, tag lines, kickers
+
+min_px: 28               # the type scale: caption 28, label 36, title 48, statement 64, stat 96, hero 144
+
+brand:
+  name: DataDomine
+  promise: "Production-Ready. By Design."
+  url: datadomine.com
+
+provenance_tag: drawn    # drawn = part of each clip, in the footer at 28 px | off = no tag
+provenance_tag_px: 28
+
+video:
+  width: 1920
+  height: 1080
+  fps: 30
+
+inserts:                 # cards that sit outside the narration; Assembly holds or trims them
+  intro_s: 4
+  sponsor_card_s: 5
+  source_card_s: 8
+  end_screen_s: 8

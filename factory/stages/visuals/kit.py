@@ -6,13 +6,17 @@ Everything is laid out in 1920x1080 pixels with the origin at the top left, like
 import textwrap
 
 import numpy as np
-from manim import (DOWN, LEFT, MEDIUM, NORMAL, RIGHT, SEMIBOLD, UP, Arrow, Circle, Create, FadeIn, Line, Paragraph, Rectangle,
-                   RoundedRectangle, Scene, Text, VGroup)
+from manim import (DOWN, LEFT, MEDIUM, NORMAL, RIGHT, SEMIBOLD, UP, Arrow, Circle, Create, FadeIn, Line, MarkupText, Paragraph,
+                   Rectangle, RoundedRectangle, Scene, Text, VGroup)
 
 U = 120.0                       # pixels per scene unit (frame is 16 x 9 units)
 W, H, M = 1920, 1080, 150       # frame size and side margin in pixels
 WEIGHTS = {"normal": NORMAL, "medium": MEDIUM, "semibold": SEMIBOLD}
+PANGO_WEIGHT = {"normal": 400, "medium": 500, "semibold": 600}
+# The type scale (Rev 7 D10): pixels at 1080p. Nothing the viewer reads is smaller than the caption size.
+SIZES = {"caption": 28, "label": 36, "title": 48, "statement": 64, "stat": 96, "hero": 144}
 _cal = {}
+_track_cal = {}
 
 
 def P(x, y):
@@ -35,19 +39,39 @@ def font_size(px, font, weight="normal"):
     return 48 * (px / U) / _calibrate(font, weight)[0]
 
 
+def _track_unit(font, weight):
+    """Scene units of added width per character per Pango letter-spacing unit at font size 48."""
+    key = (font, weight)
+    if key not in _track_cal:
+        sample, ls = "HHHHHHHHHH", 4096
+        a = MarkupText(f'<span weight="{PANGO_WEIGHT[weight]}">{sample}</span>', font=font, font_size=48)
+        b = MarkupText(f'<span weight="{PANGO_WEIGHT[weight]}" letter_spacing="{ls}">{sample}</span>', font=font, font_size=48)
+        _track_cal[key] = max(1e-9, (b.width - a.width) / (len(sample) * ls))
+    return _track_cal[key]
+
+
 def wrap(text, px, max_px, font, weight="normal"):
     per_char = _calibrate(font, weight)[1] * px
     return textwrap.wrap(" ".join(str(text).split()), width=max(8, int(max_px / per_char))) or [""]
 
 
 class Theme:
+    """Colour roles, faces and sizes (Rev 7). Every role has a default, so an older theme file still draws."""
+
     def __init__(self, d):
         c, f = d["colours"], d["fonts"]
         self.base, self.ink, self.accent, self.slate = c["base"], c["ink"], c["accent"], c["secondary"]
+        self.surface = c.get("surface", "#FFFFFF")
+        self.line = c.get("line", "#D9D6CF")
+        self.grey = c.get("grey", "#8A8D93")
+        self.steel = c.get("steel", "#4F6272")
+        self.tint = c.get("tint", "#EFEDE6")
         self.serif, self.sans = f["serif"], f["sans"]
+        self.mono = f.get("mono", "IBM Plex Mono")
         self.brand = d.get("brand", {})
         self.tag_mode = d.get("provenance_tag", "drawn")
         self.tag_px = float(d.get("provenance_tag_px", 30))
+        self.min_px = float(d.get("min_px", 0))          # 28 in the Rev 7 theme; 0 keeps the older templates as they were
 
 
 class Beat(Scene):
@@ -66,6 +90,7 @@ class Beat(Scene):
         self.d = self.job.get("data", {})
         self.fps = self.camera.frame_rate
         self.clock = 0.0
+        self.warnings = []                      # what had to be shrunk or cut to fit; the worker reports it
         self.bg = self.th.ink if self.DARK else self.th.base
         self.fg = self.th.base if self.DARK else self.th.ink
         self.camera.background_color = self.bg
@@ -114,18 +139,51 @@ class Beat(Scene):
         return [lead + i * step for i in range(n)], max(0.2, min(0.6, step * 0.6))
 
     # ---- text -----------------------------------------------------------------------------
-    def text(self, s, px, colour=None, serif=False, weight="normal", **kw):
-        font = self.th.serif if serif else self.th.sans
+    def px(self, size):
+        """A size by token name ("label") or in pixels, never below the theme's minimum."""
+        v = SIZES[size] if isinstance(size, str) else float(size)
+        return max(v, self.th.min_px)
+
+    def text(self, s, px, colour=None, serif=False, weight="normal", mono=False, **kw):
+        font = self.th.mono if mono else (self.th.serif if serif else self.th.sans)
+        px = self.px(px)
         return Text(str(s), font=font, font_size=font_size(px, font, weight), color=colour or self.fg, weight=WEIGHTS[weight], **kw)
+
+    def caps(self, s, px, colour=None, weight="semibold", track=0.08, mono=False):
+        """Capitals with wide tracking (titles, chips, kickers): letters spaced by `track` of the size.
+        The spacing is measured and corrected once, so the result matches the drawn design whatever the face."""
+        font = self.th.mono if mono else self.th.sans
+        px = self.px(px)
+        size = font_size(px, font, weight)
+        safe = str(s).upper().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+        def make(ls):
+            tail = f' letter_spacing="{ls}"' if ls else ""
+            return MarkupText(f'<span weight="{PANGO_WEIGHT[weight]}"{tail}>{safe}</span>', font=font, font_size=size,
+                              color=colour or self.fg)
+        want = track * px / U * len(safe)                    # scene units to add across the whole string
+        ls = max(0, int((track * px / U) / (_track_unit(font, weight) * size / 48)))
+        base, first = make(0).width, make(ls)
+        added = first.width - base
+        if ls and added > 1e-6 and abs(added - want) / want > 0.02:
+            first = make(max(0, int(ls * want / added)))
+        return first
+
+    def warn(self, message):
+        if message not in self.warnings:
+            self.warnings.append(message)
 
     def para(self, s, px, max_px, colour=None, serif=False, weight="normal", centre=False, max_lines=None, gap=1.32):
         """Wrapped text. Shrinks the size, down to 60%, rather than overflow `max_lines`."""
         font = self.th.serif if serif else self.th.sans
+        px = self.px(px)
+        floor = max(px * 0.6, self.th.min_px)
         size, lines = px, wrap(s, px, max_px, font, weight)
-        while max_lines and len(lines) > max_lines and size > px * 0.6:
+        while max_lines and len(lines) > max_lines and size * 0.93 >= floor:
             size *= 0.93
             lines = wrap(s, size, max_px, font, weight)
         if max_lines and len(lines) > max_lines:
+            self.warn(f"text cut to {max_lines} lines: {str(s)[:40]}")
             lines = lines[:max_lines]
             lines[-1] = lines[-1].rstrip(" ,;:") + "…"
         kw = dict(font=font, font_size=font_size(size, font, weight), color=colour or self.fg, weight=WEIGHTS[weight],
@@ -138,6 +196,7 @@ class Beat(Scene):
         else:
             m = Text("\n".join(lines), **kw)
         if m.width > max_px / U:
+            self.warn(f"text squeezed to fit: {str(s)[:40]}")
             m.scale_to_fit_width(max_px / U)
         m.px = size
         return m
@@ -194,6 +253,11 @@ class Beat(Scene):
         label = " ".join(str(self.d.get("tag") or "").split())
         if not label or self.th.tag_mode != "drawn":
             return None
+        if self.th.min_px:                                  # the Rev 7 look: a footer line at 28 px
+            from components import footer
+            if label.lower().startswith("source:"):
+                return footer(self, source=label.split(":", 1)[1].strip())
+            return footer(self, provenance=label)
         px = self.th.tag_px
         side = round(px * 0.48)
         mark = Rectangle(width=side / U, height=side / U, stroke_width=0).set_fill(self.th.accent, opacity=1)

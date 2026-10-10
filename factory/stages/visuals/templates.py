@@ -658,6 +658,42 @@ class BrandIntroOutro(Beat):
             self.go(0.6, FadeIn(self.place(self.para(self.title, 40, 1400, serif=True, centre=True, max_lines=2), W / 2, 720, "top"), shift=UP * 0.08))
 
 
+class ComponentBoard(Beat):
+    """A review board of the shared components, drawn by the real engine (Gate A). Not in the menu; the gallery draws it."""
+
+    def build(self):
+        import components as C
+        b = self.d.get("board", "A")
+        self.add(C.tag_bar(self))
+        self.add(self.place(self.text("Shared components, board " + b + " (engine)", "label", self.fg, weight="semibold"), C.GX, 118, "left"))
+        if b == "A":
+            self.add(self.place(self.text("NODE: 320 x 240. Inactive, active, dim, no icon.", "caption", self.th.slate), C.GX, 170, "left"))
+            for i, (st, lab, tg, ic) in enumerate([("inactive", "Model", "CONFIDENCE 0.91", "ai"), ("active", "Decision", "HUMAN REVIEW", "law"),
+                                                   ("dim", "Regulator", "AUDIT TRAIL", "regulator"), ("inactive", "Vendor", "NO ICON", None)]):
+                self.add(C.node(self, C.GX + i * 410, 210, lab, tg, ic, st))
+            self.add(self.place(self.text("CONNECTOR: labelled, numbered, not allowed, blocked, active.", "caption", self.th.slate), C.GX, 530, "left"))
+            kinds = [("solid", "READS", None), ("solid", None, 1), ("dashed", None, None), ("blocked", None, None), ("active", None, None)]
+            for i, (k, lab, n) in enumerate(kinds):
+                x = C.GX + i * 330
+                self.add(C.connector(self, (x + (30 if n else 0), 640), (x + 270, 640), k, lab, n))
+            self.add(self.place(self.text("BADGE, CHIP, TAG, and a source line.", "caption", self.th.slate), C.GX, 740, "left"))
+            for i in range(3):
+                self.add(C.badge(self, C.GX + 22 + i * 64, 810, i + 1))
+            self.add(C.chip(self, C.GX + 220, 785, "ACTORS")); self.add(C.chip(self, C.GX + 440, 785, "HUMAN GATE"))
+            self.add(C.footer(self, source="AAA annual survey"))
+        else:
+            self.add(self.place(self.text("ZONE with a tab, and a GATE chip centred on the boundary.", "caption", self.th.slate), C.GX, 170, "left"))
+            zw, zy, zh = 650, 250, 330
+            self.add(C.zone(self, C.GX, zy, zw, zh, "Risk zone"))
+            self.add(C.zone(self, C.GX + zw + 300, zy, zw, zh, "Uncertainty zone", self.th.accent))
+            for k, (lab, tg, ic, st) in enumerate([("Pricing", "AUTOMATED", "ai", "inactive"), ("Model", "MEASURED", "chart", "inactive")]):
+                self.add(C.node(self, C.GX + 30 + k * 310, zy + 60, lab, tg, ic, st, w=280))
+            for k, (lab, tg, ic, st) in enumerate([("Judgement", "HUMAN-OWNED", "person", "active"), ("Regulator", "ENFORCES", "regulator", "inactive")]):
+                self.add(C.node(self, C.GX + zw + 330 + k * 310, zy + 60, lab, tg, ic, st, w=280))
+            self.add(C.gate(self, C.GX + zw + 150, zy - 30, zy + zh + 30))
+            self.add(C.footer(self, provenance="Analysis"))
+
+
 TEMPLATES = {
     "architecture_evolve": ArchitectureEvolve, "concept_diagram": ConceptDiagram, "process_flow": ProcessFlow,
     "bar_chart": BarChart, "timeline": Timeline, "cost_accumulator": CostAccumulator,
@@ -666,5 +702,5 @@ TEMPLATES = {
     "provenance_tag": ProvenanceTag, "chapter_card": ChapterCard, "source_card": SourceCard,
     "event_card": EventCard, "figure_diagram": FigureDiagram, "figure_frame": FigureFrame,
     "placeholder_card": PlaceholderCard, "text_card": TextCard, "sponsor_card": SponsorCard, "end_screen": EndScreen,
-    "brand_intro_outro": BrandIntroOutro,
+    "brand_intro_outro": BrandIntroOutro, "components_board": ComponentBoard,
 }

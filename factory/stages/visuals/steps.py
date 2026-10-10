@@ -16,7 +16,7 @@ VISUALS_PYTHON = Path(os.environ.get("FACTORY_VISUALS_PYTHON", config.HOME / "vi
 HERE = Path(__file__).parent
 WORKER = HERE / "worker.py"
 WORKER_TIMEOUT_S = 1800
-THEME_KEYS = ("colours", "fonts", "brand", "provenance_tag", "provenance_tag_px")     # what the drawing code is given
+THEME_KEYS = ("colours", "fonts", "brand", "provenance_tag", "provenance_tag_px", "min_px")     # what the drawing code is given
 
 
 def episode(ctx) -> Path:
@@ -190,7 +190,8 @@ def render(job, ctx, log, beat):
         note = (note + "; " if note else "") + f"clip is {result['frames']} frames, expected {frames_wanted}"
     info = {"stamp": stamp, "template": used, "planned": spec["template"], "file": out.name, "master": f"masters/{master.name}",
             "bg": result["bg"], "seconds": result["seconds"],
-            "frames": result["frames"], "render_s": result["render_s"], "note": note}
+            "frames": result["frames"], "render_s": result["render_s"], "note": note,
+            "warnings": result.get("warnings", [])}
     stamp_file.write_text(json.dumps(info))
     ctx["vis_done"][beat] = {**info, "reused": False}
     log.info("%s: %s, %.1f s of video in %.1f s", beat, used, result["seconds"], result["render_s"])
@@ -236,6 +237,7 @@ def report(job, ctx, log):
     for c in clips:
         counts[c["template"]] = counts.get(c["template"], 0) + 1
     flags = [f"{c['beat']}: {c['note']}" for c in clips if c.get("note")]
+    flags += [f"{c['beat']}: {w}" for c in clips for w in c.get("warnings", [])]          # text that had to be shrunk or cut
     held = counts.get("placeholder_card", 0)
     if held:
         flags.append(f"{held} clips are placeholder cards (from the storyboard, or beats that could not be drawn).")
