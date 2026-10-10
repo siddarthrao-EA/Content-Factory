@@ -104,7 +104,7 @@ rest = [r["id"] for r in voice["sentences"] if r["section"] == 4 and r["id"] not
 def plan4(text):
     beats = [B(rest[0:1], "event_card", "Frank Knight publishes Risk, Uncertainty, and Profit", "1921")]
     beats += [B(rest[i:i + 2], "concept_diagram", "Risk and what follows", items=["Measurable", "Insurable", "Priceable"]) if i % 4 == 1
-              else B(rest[i:i + 2], "kinetic_text", text="Measurable, so priceable") for i in range(1, len(rest), 2)]
+              else B(rest[i:i + 2], "kinetic_text", text="Measurable — so priceable") for i in range(1, len(rest), 2)]
     return {"music_mood": "measured", "beats": beats}
 def plan4_bad(text):
     a = plan4(text)
@@ -121,6 +121,7 @@ hasnt(ask.split("Sentences (id")[1].split("Facts and analysis")[0], s3[0] + " ("
 sec = ctx["sb_beats"]["4"]
 eq(sec["problems"], []); eq([s for b in sec["beats"] for s in b["sentences"]], [r["id"] for r in voice["sentences"] if r["section"] == 4])
 eq(sec["beats"][-1]["template"], "figure_diagram")
+eq({b["text"] for b in sec["beats"] if b["template"] == "kinetic_text"}, {"Measurable, so priceable"})          # a dash is replaced by Python, never a retry
 
 # ---- every other section: one beat per sentence pair; section 6 ends on Figure 5's fallback
 for n in ctx["sb_sections"]:

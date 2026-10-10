@@ -140,6 +140,36 @@ def fix_strings(obj, fn, skip=("facts", "analysis", "id", "sentence", "sentences
     return obj
 
 
+# ---------- dates the facts do not give (Rev 6.4) ----------
+
+FULL_DATE = re.compile(rf"\b(On |on )?(\d{{1,2}}) ({MONTHS}) (\d{{4}})\b")
+MONTH_YEAR = re.compile(rf"\b((?:in|In|since|Since|from|From|by|By|until|Until) )?({MONTHS}) (\d{{4}})\b")
+
+
+def given_dates(text, support):
+    """A day or month the facts do not give is taken out of a date; the year stays. "On 1 January 2021" becomes
+    "In 2021" when the facts say only "in 2021". Only a date whose year the facts do give is changed: the
+    model cannot be made to know a day the article never states, so Python removes the invention."""
+    sup = support.lower()
+
+    def full(m):
+        on, day, month, year = m.groups()
+        if year not in support:
+            return m.group(0)
+        if re.search(rf"\b{day}(?:st|nd|rd|th)?\s+{month.lower()}\b|\b{month.lower()}\s+{day}\b", sup):
+            return m.group(0)                                        # the facts give this day and month
+        lead = ("In " if on[0].isupper() else "in ") if on else ""
+        return lead + (f"{month} {year}" if month.lower() in sup else year)
+
+    def month_year(m):
+        lead, month, year = m.groups()
+        if year not in support or month.lower() in sup:
+            return m.group(0)
+        return (lead or "") + year
+
+    return MONTH_YEAR.sub(month_year, FULL_DATE.sub(full, text))
+
+
 # ---------- a / an (P-12) ----------
 
 AN_SOUND_CONSONANT = re.compile(r"^(uni|use|usu|usa|util|euro|eu[a-z]|one\b|once\b|ubiq|uk\b|us\b|u-)", re.I)

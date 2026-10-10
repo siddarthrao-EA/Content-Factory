@@ -36,4 +36,12 @@ eq(t.number_words("In 2021 Zillow wrote down 304 million dollars, 25 percent of 
    "In twenty twenty-one Zillow wrote down three hundred and four million dollars, twenty-five percent of one thousand eight hundred homes at six point nine percent.")
 eq(t.number_words("1848, 1921, 2024 and 2005; 2012 dollars"), "eighteen forty-eight, nineteen twenty-one, twenty twenty-four and two thousand and five; two thousand and twelve dollars")
 eq(t.spoken_word_count("In 2021 it lost 304 million dollars"), 11)
+# dates the facts do not give (ep02: the script opened "On 1 January 2021"; the article says "in 2021")
+fact = "The Dutch Data Protection Authority fined the tax authority 2.75 million euros in 2021."
+eq(t.given_dates("On 1 January 2021, the Dutch Data Protection Authority fined the tax authority.", fact), "In 2021, the Dutch Data Protection Authority fined the tax authority.")
+eq(t.given_dates("It was fined on 1 January 2021 by the authority.", fact), "It was fined in 2021 by the authority.")
+eq(t.given_dates("In January 2021 it was fined.", fact), "In 2021 it was fined.")
+eq(t.given_dates("On 1 January 2021 it was fined.", "It was fined in January 2021."), "In January 2021 it was fined.")     # month given, day not
+eq(t.given_dates("On 29 October 2018 a plane crashed.", "Lion Air crashed on October 29, 2018."), "On 29 October 2018 a plane crashed.")  # given: unchanged
+eq(t.given_dates("On 1 January 2021 it was fined.", "It was fined."), "On 1 January 2021 it was fined.")              # the year is not given either: left for the checks
 print("textfix: all tests pass")

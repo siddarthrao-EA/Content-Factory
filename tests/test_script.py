@@ -131,5 +131,22 @@ eq(data["sentences"][0]["visual"]["show"], "timeline")
 assert all("[" not in s["text"].replace("[NEXT EPISODE]", "") for s in data["sentences"])
 eq(data["sentences"][1]["words"], 12)                                          # "$440 million" is six spoken words
 has(md, "Title (screen)", "Promise (spoken)", "chapter: What each role must decide"); hasnt(md, "Sponsor Slot (", "—")
+# ---- a day the facts do not give is removed (ep02 opened "On 1 January 2021"; the article says "in 2021")
+out = sec(1, [
+    {"text": "On 3 August 2012, Knight Capital Group experienced a software deployment error.", "facts": ["F087"], "analysis": [], "beat": "hook", "visual": V("the date", "timeline")},
+    {"text": "The error cost the firm roughly $440 million.", "facts": ["F089"], "analysis": [], "beat": "none", "visual": V()},
+    {"text": "Why do systems sold as autonomous keep failing to deliver?", "facts": [], "analysis": [], "beat": "promise", "visual": V("the question", "text")},
+    {"text": "The judgment was not analyzed, and 95% of pilots failed. " + words(95), "facts": ["F005", "A001"], "analysis": ["A001"], "beat": "none", "visual": V()}])
+eq(out["sentences"][0]["text"], "In August 2012, Knight Capital Group experienced a software deployment error.")
+fp = {"sections": [], "sponsor_after": 1, "hooks": [{"id": "H001", "event_date": "1 January 2021", "event": "The authority fined the tax office.",
+      "opening": "On 1 January 2021, the authority fined the tax office.", "consequence": "", "facts": ["F1"]}]}
+notes = []
+steps.fix_plan(fp, {"F1": {"statement": "The authority fined the tax office in 2021.", "quote": ""}}, {}, notes)
+eq((fp["hooks"][0]["event_date"], fp["hooks"][0]["opening"]), ("2021", "In 2021, the authority fined the tax office.")); has(" ".join(notes), "more exact than the facts")
+# list numbering in a visual hint is not a figure (ep02: five hints for "1. Eliminate" ... "5. Redress" were cleared)
+_sent, _facts = {"text": "Eliminate the hazard first.", "visual": {"what": "1. Eliminate"}}, [{"statement": "Five levels of control exist.", "quote": ""}]
+eq(common.hint_numbers_ok(_sent, _facts), True)
+_sent["visual"]["what"] = "A bar of 73 percent"
+eq(common.hint_numbers_ok(_sent, _facts), False)                                  # a real stray number is still caught
 model.done()
 print("script: all tests pass")

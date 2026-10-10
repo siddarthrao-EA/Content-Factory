@@ -5,7 +5,7 @@ import requests
 from ...textfix import source_dashes
 from .blog import used_sources
 from .common import (SUBSTACK_URL, Rules, call, canonical_url, check_text, clean_item, episode, lines, linked, load, material,
-                     numbers_in, prompt, same_text)
+                     numbers_in, prompt, same_text, sentences)
 
 S = {"type": "string"}
 IDS = {"type": "array", "items": S}
@@ -42,6 +42,14 @@ def write(job, ctx, log):
         for x in a["titles"] + a["hook_lines"]:
             clean_item(x)                               # ids out of the text, "95%", British spelling
             x["facts"] = [f for f in x["facts"] if f in facts]
+        # The model often writes the hook lines as one block. Python splits it by sentence, and keeps at most three
+        # lines, so the count is never a reason to ask again (Rev 6.4).
+        lines = a["hook_lines"]
+        if len(lines) < 2:
+            split = [{"text": t, "facts": list(x["facts"])} for x in lines for t in sentences(x["text"])]
+            if len(split) >= 2:
+                lines = split
+        a["hook_lines"] = lines[:3]
 
     def check(a):
         out = []

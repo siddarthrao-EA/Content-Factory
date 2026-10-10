@@ -82,9 +82,14 @@ def claims(job, ctx, log, n):
     # Python gives every claim its permanent ID (F001 facts, A001 analysis), never the model. Analysis
     # items get a local id as well, so analysis may rest on analysis (Rev 6.1 I-02).
     local, new_f, new_a = {}, [], []
+    article = (ep / "source" / "article.txt").read_text()
     for c in answer["claims"]:
         # The model wrote only the first and last words; Python cuts the passage from the article (I-04).
+        # A claim the model filed under the wrong section is still found in the whole article: the passage
+        # then carries its real source, and the checks flag that it sits in another section (Rev 6.4).
         quote = cut_quote(sec["text"], c["quote_start"], c["quote_end"])
+        if quote is None:
+            quote = cut_quote(article, c["quote_start"], c["quote_end"])
         item = {"section": n, "statement": c["statement"],
                 "quote": quote if quote is not None else f"{c['quote_start']} ... {c['quote_end']}", "local": c["id"]}
         if c["type"] == "fact":

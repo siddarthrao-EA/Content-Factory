@@ -66,6 +66,11 @@ def call(ctx, piece, task, schema, log, channel, num_predict=3000, check=None, f
     return best, problems
 
 
+def support_text(items):
+    """What the facts and analysis items say, for checks that ask whether the facts give a detail."""
+    return " ".join(f"{it.get('statement', '')} {it.get('quote', '')}" for it in items)
+
+
 def clean_narration(text):
     """What Python repairs in a narration sentence itself: stage notes and id marks out (S-01), British
     spelling and date order (X-02, X-03), percentages written as words (P-13). Returns (text, ids found in it)."""
@@ -206,4 +211,5 @@ def hint_numbers_ok(sentence, linked):
     """S-04: every number in the visual hint is in the sentence itself or in the facts it is tagged with."""
     known = fact_numbers(linked) | {round(n, 6) for n in numbers_in(sentence["text"])}
     what = (sentence.get("visual") or {}).get("what", "")
+    what = re.sub(r"(^|[;,]\s*)\d{1,2}[.)]\s+", r"\1", what)       # list numbering ("1. Eliminate") is not a figure
     return all(round(n, 6) in known for n in numbers_in(what))

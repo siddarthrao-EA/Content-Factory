@@ -392,6 +392,9 @@ def beats(job, ctx, log, n):
     def fix(a):
         for b in a["beats"]:
             fix_strings(b, british, skip=("sentences", "template"))
+            if b["template"] != "quote_card":                       # a dash in a label is Python's to replace, never a retry
+                b["title"], b["text"] = source_dashes(b["title"]), source_dashes(b["text"])
+                b["items"] = [source_dashes(x) for x in b["items"]]
             b["sentences"] = [x for s in b["sentences"] for x in re.findall(r"S\d{2}-\d{2}", s)]
             b["items"] = [x for x in b["items"] if x.strip()]
 
