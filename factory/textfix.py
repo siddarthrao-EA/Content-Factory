@@ -1,7 +1,7 @@
 """Fixes Python makes itself, so the model is never asked to retry for them (Rev 6.1 §4).
 
 A check the model cannot satisfy wastes hours. Everything here is deterministic: IDs filed in the
-right list, British spelling and date order, stray ID marks and stage notes removed, "a"/"an",
+right list, British spelling and month-first dates, stray ID marks and stage notes removed, "a"/"an",
 number style, and numbers turned into the words that are actually spoken.
 """
 import re
@@ -92,8 +92,8 @@ SPELLING = {"color": "colour", "behavior": "behaviour", "labor": "labour", "cent
 IZE = re.compile(r"\b([A-Za-z]+?)iz(e|es|ed|ing|ation|ations|er|ers)\b")
 IZE_OK = {"s", "se", "pr", "caps", "res", "downs", "overs", "outs"}     # size, seize, prize, capsize, resize...
 MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
-US_DATE = re.compile(rf"\b({MONTHS}) (\d{{1,2}})(?:st|nd|rd|th)?,? (\d{{4}})\b")
-UK_DATE_TH = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th) ({MONTHS})\b")
+DAY_FIRST = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)? ({MONTHS}),? (\d{{4}})\b")        # "1 August 2012"
+ORDINAL_US = re.compile(rf"\b({MONTHS}) (\d{{1,2}})(?:st|nd|rd|th)\b")                     # "August 1st"
 
 
 def _case(like, word):
@@ -101,7 +101,7 @@ def _case(like, word):
 
 
 def british(text):
-    """Correct the fixed list of American spellings, -ize endings and American date order."""
+    """Correct the fixed list of American spellings and -ize endings, and put dates in month-first order (October 2, 2025)."""
     for us, uk in SPELLING.items():
         if uk:
             text = re.sub(rf"\b{us}(?=(s|ed|ing|al|ally|able|ful|ite|ites|ing)?\b)", lambda m: _case(m.group(0), uk), text, flags=re.I)
@@ -114,7 +114,8 @@ def british(text):
             return m.group(0)
         return m.group(1) + "is" + m.group(2)
     text = IZE.sub(ize, text)
-    text = US_DATE.sub(lambda m: f"{int(m.group(2))} {m.group(1)} {m.group(3)}", text)
+    text = DAY_FIRST.sub(lambda m: f"{m.group(2)} {int(m.group(1))}, {m.group(3)}", text)       # dates are month first (D25)
+    text = ORDINAL_US.sub(lambda m: f"{m.group(1)} {int(m.group(2))}", text)
     return text
 
 
@@ -123,7 +124,7 @@ def british_problems(text):
     if british(text) == text:
         return []
     changed = [f'"{a}" should be "{b}"' for a, b in zip(text.split(), british(text).split()) if a != b]
-    return [(", ".join(changed[:4]) or "American spelling or date order") + " (British spelling and date order)"]
+    return [(", ".join(changed[:4]) or "American spelling or date order") + " (British spelling, dates month first)"]
 
 
 def fix_strings(obj, fn, skip=("facts", "analysis", "id", "sentence", "sentences", "template", "kind", "beat", "show",
@@ -138,6 +139,36 @@ def fix_strings(obj, fn, skip=("facts", "analysis", "id", "sentence", "sentences
         for i, v in enumerate(obj):
             obj[i] = fn(v) if isinstance(v, str) else fix_strings(v, fn, skip)
     return obj
+
+
+# ---------- dates the facts do not give (Rev 6.4) ----------
+
+FULL_DATE = re.compile(rf"\b(On |on )?({MONTHS}) (\d{{1,2}}), (\d{{4}})\b")
+MONTH_YEAR = re.compile(rf"\b((?:in|In|since|Since|from|From|by|By|until|Until) )?({MONTHS}) (\d{{4}})\b")
+
+
+def given_dates(text, support):
+    """A day or month the facts do not give is taken out of a date; the year stays. "On January 1, 2021" becomes
+    "In 2021" when the facts say only "in 2021". Only a date whose year the facts do give is changed: the
+    model cannot be made to know a day the article never states, so Python removes the invention."""
+    sup = support.lower()
+
+    def full(m):
+        on, month, day, year = m.groups()
+        if year not in support:
+            return m.group(0)
+        if re.search(rf"\b{day}(?:st|nd|rd|th)?\s+{month.lower()}\b|\b{month.lower()}\s+{day}\b", sup):
+            return m.group(0)                                        # the facts give this day and month
+        lead = ("In " if on[0].isupper() else "in ") if on else ""
+        return lead + (f"{month} {year}" if month.lower() in sup else year)
+
+    def month_year(m):
+        lead, month, year = m.groups()
+        if year not in support or month.lower() in sup:
+            return m.group(0)
+        return (lead or "") + year
+
+    return MONTH_YEAR.sub(month_year, FULL_DATE.sub(full, text))
 
 
 # ---------- a / an (P-12) ----------

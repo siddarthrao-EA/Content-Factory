@@ -49,6 +49,13 @@ eq([f["id"] for f in facts], ["F001", "F002", "F003", "F004", "F005"])
 eq([(a["id"], a["uses"]) for a in analysis], [("A001", ["F002"]), ("A002", ["A001"]), ("A003", ["F005"])])
 eq(facts[0]["quote"], "interviewed 52 executives")
 
+# ---- ep02: a claim filed under the wrong section is still found in the whole article, with its real passage
+job2, ctx2 = Job(), context(ep)
+model.answers = [{"claims": [{"id": "c1", "type": "fact", "fact_kind": "number", "statement": "MIT Project NANDA interviewed 52 executives.",
+                              "quote_start": "interviewed 52", "quote_end": "52 executives", "uses": []}]}]
+model_steps.claims(job2, ctx2, log, 3)                       # section 3 does not contain these words; section 1 does
+eq(ctx2["facts"][0]["quote"], "interviewed 52 executives")
+
 # ---- links (I-05): only real ids are merged; wrong ones are dropped without a retry
 model.answers = [{"links": [{"id": "A003", "uses": ["F002", "F002", "F999", "A003", "the first fact"]}, {"id": "A777", "uses": ["F001"]}]}]
 model_steps.links(job, ctx, log)

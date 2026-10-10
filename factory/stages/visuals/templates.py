@@ -593,6 +593,30 @@ class PlaceholderCard(Beat):
         self.go(0.5, *parts)
 
 
+class TextCard(Beat):
+    """What a beat shows when no template fits it: its own narration as plain text, so the screen still says
+    what the voice says. Placed by the engine, never picked by the model (Rev 6.3)."""
+
+    def build(self):
+        w = CONTENT_W - 140
+        main = self.para(self.body or "…", 54, w, serif=True, weight="medium", max_lines=5)
+        rest = [self.para(x, 32, w, self.th.slate, max_lines=3) for x in self.items[:2]]
+        self.place(main, M + 70, 200, "topleft")
+        y = 200 + main.height * U + 38
+        for r in rest:
+            self.place(r, M + 70, y, "topleft")
+            y += r.height * U + 38
+        block = VGroup(main, *rest)
+        block.shift(DOWN * block.get_center()[1])                  # centred on the frame, whatever the real heights were
+        top, bottom = H / 2 - block.get_top()[1] * U, H / 2 - block.get_bottom()[1] * U
+        bar = self.rule(M + 20, top + 6, M + 20, bottom - 6, self.th.accent, 7)
+        self.open_with(rt=0.3)
+        self.go(0.5, Create(bar))
+        self.go(0.8, FadeIn(main, shift=UP * 0.1))
+        for r in rest:
+            self.go(0.5, FadeIn(r, shift=UP * 0.06))
+
+
 class SponsorCard(Beat):
     DARK = True
 
@@ -634,6 +658,42 @@ class BrandIntroOutro(Beat):
             self.go(0.6, FadeIn(self.place(self.para(self.title, 40, 1400, serif=True, centre=True, max_lines=2), W / 2, 720, "top"), shift=UP * 0.08))
 
 
+class ComponentBoard(Beat):
+    """A review board of the shared components, drawn by the real engine (Gate A). Not in the menu; the gallery draws it."""
+
+    def build(self):
+        import components as C
+        b = self.d.get("board", "A")
+        self.add(C.tag_bar(self))
+        self.add(self.place(self.text("Shared components, board " + b + " (engine)", "label", self.fg, weight="semibold"), C.GX, 118, "left"))
+        if b == "A":
+            self.add(self.place(self.text("NODE: 320 x 240. Inactive, active, dim, no icon.", "caption", self.th.slate), C.GX, 170, "left"))
+            for i, (st, lab, tg, ic) in enumerate([("inactive", "Model", "CONFIDENCE 0.91", "ai"), ("active", "Decision", "HUMAN REVIEW", "law"),
+                                                   ("dim", "Regulator", "AUDIT TRAIL", "regulator"), ("inactive", "Vendor", "NO ICON", None)]):
+                self.add(C.node(self, C.GX + i * 410, 210, lab, tg, ic, st))
+            self.add(self.place(self.text("CONNECTOR: labelled, numbered, not allowed, blocked, active.", "caption", self.th.slate), C.GX, 530, "left"))
+            kinds = [("solid", "READS", None), ("solid", None, 1), ("dashed", None, None), ("blocked", None, None), ("active", None, None)]
+            for i, (k, lab, n) in enumerate(kinds):
+                x = C.GX + i * 330
+                self.add(C.connector(self, (x + (30 if n else 0), 640), (x + 270, 640), k, lab, n))
+            self.add(self.place(self.text("BADGE, CHIP, TAG, and a source line.", "caption", self.th.slate), C.GX, 740, "left"))
+            for i in range(3):
+                self.add(C.badge(self, C.GX + 22 + i * 64, 810, i + 1))
+            self.add(C.chip(self, C.GX + 220, 785, "ACTORS")); self.add(C.chip(self, C.GX + 440, 785, "HUMAN GATE"))
+            self.add(C.footer(self, source="AAA annual survey"))
+        else:
+            self.add(self.place(self.text("ZONE with a tab, and a GATE chip centred on the boundary.", "caption", self.th.slate), C.GX, 170, "left"))
+            zw, zy, zh = 650, 250, 330
+            self.add(C.zone(self, C.GX, zy, zw, zh, "Risk zone"))
+            self.add(C.zone(self, C.GX + zw + 300, zy, zw, zh, "Uncertainty zone", self.th.accent))
+            for k, (lab, tg, ic, st) in enumerate([("Pricing", "AUTOMATED", "ai", "inactive"), ("Model", "MEASURED", "chart", "inactive")]):
+                self.add(C.node(self, C.GX + 30 + k * 310, zy + 60, lab, tg, ic, st, w=280))
+            for k, (lab, tg, ic, st) in enumerate([("Judgement", "HUMAN-OWNED", "person", "active"), ("Regulator", "ENFORCES", "regulator", "inactive")]):
+                self.add(C.node(self, C.GX + zw + 330 + k * 310, zy + 60, lab, tg, ic, st, w=280))
+            self.add(C.gate(self, C.GX + zw + 150, zy - 30, zy + zh + 30))
+            self.add(C.footer(self, provenance="Analysis"))
+
+
 TEMPLATES = {
     "architecture_evolve": ArchitectureEvolve, "concept_diagram": ConceptDiagram, "process_flow": ProcessFlow,
     "bar_chart": BarChart, "timeline": Timeline, "cost_accumulator": CostAccumulator,
@@ -641,6 +701,34 @@ TEMPLATES = {
     "document_highlight": DocumentHighlight, "photo_frame": PhotoFrame, "role_triptych": RoleTriptych,
     "provenance_tag": ProvenanceTag, "chapter_card": ChapterCard, "source_card": SourceCard,
     "event_card": EventCard, "figure_diagram": FigureDiagram, "figure_frame": FigureFrame,
-    "placeholder_card": PlaceholderCard, "sponsor_card": SponsorCard, "end_screen": EndScreen,
-    "brand_intro_outro": BrandIntroOutro,
+    "placeholder_card": PlaceholderCard, "text_card": TextCard, "sponsor_card": SponsorCard, "end_screen": EndScreen,
+    "brand_intro_outro": BrandIntroOutro, "components_board": ComponentBoard,
 }
+
+
+def _parts_row(base):
+    """concept_diagram drew an idea and its parts with no arrows between them: the same renderer, without links."""
+    class PartsRow(base):
+        def source(self):
+            self.d["links"] = False
+            return super().source()
+    return PartsRow
+
+
+def _families():
+    """The Rev 7 families replace the older templates of the same job. The old names stay as aliases, so storyboards
+    already on disk (ep01, ep02) draw in the new look when Visuals is run again."""
+    from families import FAMILY_TEMPLATES as F
+    from data_families import DATA_TEMPLATES as D
+    from diagrams import Diagram
+    TEMPLATES.update(F)
+    TEMPLATES.update(D)
+    TEMPLATES.update({"big_number": F["number"], "event_card": F["event"], "timeline": F["event"],
+                      "thesis_card": F["statement"], "kinetic_text": F["statement"], "text_card": F["statement"],
+                      "quote_card": F["evidence"], "photo_frame": F["slot"], "brand_intro_outro": F["intro_card"],
+                      "bar_chart": D["chart"], "cost_accumulator": D["chart"], "role_triptych": D["comparison"],
+                      "diagram": Diagram, "figure_diagram": Diagram, "process_flow": Diagram, "architecture_evolve": Diagram,
+                      "concept_diagram": _parts_row(Diagram)})
+
+
+_families()

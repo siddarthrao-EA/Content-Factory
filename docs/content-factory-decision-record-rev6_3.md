@@ -36,3 +36,20 @@ No model ran. Whether the diagram request now succeeds on Figures 1 and 5 is pro
 ## 6. Still open
 
 Placeholder beats (menu decision), the theme page's em dashes, Figure 1's label length, the second article (ask which), and the stand-in voice, which is expected until the real voice is chosen.
+
+## 7. Placeholder beats become text cards (Siddarth, 2026-10-10: option a)
+
+Finding 2 of section 3: 7 of 70 beats on ep01 were "TEMPLATE NEEDED" cards. The cause was that the planner asked for something the menu cannot draw, or a beat failed a content check.
+
+Rule built: a beat that would have become a placeholder is shown as a **text card** (`text_card`) instead. The card shows the beat's own narration: the first sentence large, up to two more below it in a smaller grey type. Nothing is written for the screen, so every number on it is one the narrator says. The planner's request ("a bar chart of ...") is kept as `wanted` and still appears in the storyboard flags, so the reviewer sees what was asked for.
+
+Details:
+- Python-placed, never picked by the model; no model call. Only a beat with no narration at all stays a `placeholder_card`.
+- A beat that is planned correctly but cannot be rendered in Visuals still falls back to `placeholder_card`, as before. That path is unchanged.
+- The Storyboard flag "beats are placeholders: the plan needs another pass" now counts text cards and placeholders together (over 20 percent of the model's beats).
+- The storyboard report and the Storyboard summary line show text cards separately from placeholders.
+
+**Install note:** the engine does not need a menu entry for `text_card`. For the record, add this line under "Placed by the engine" in `DataDomine/templates/menu.yaml` after the confirming run on ep02 has finished (the HP pushes to `DataDomine` during a run, so it must not be edited before):
+`text_card: {tool: manim, pick: python}     # the beat's own narration, when no template fits`
+
+**Tested:** the card was drawn with real Manim in normal, single-line and worst-case (very long lines) forms and the frames were looked at; the Storyboard path is covered by `test_storyboard.py`; the full Visuals and Assembly test passes. **Not tested:** whether the card looks right in a real episode cut, and how often it is used on ep02 (the run will show).

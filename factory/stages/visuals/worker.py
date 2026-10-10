@@ -51,10 +51,11 @@ def render(job):
             Path(job["out"]).parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(made), job["master"])
             frames, bg = round(scene.clock * v["fps"]), scene.bg
+            warnings = list(getattr(scene, "warnings", []))
     drawn = time.time() - t0
     encode(job["master"], job["out"], bg, v, "h264", frames)
     return {"seconds": round(frames / v["fps"], 4), "frames": frames, "bg": bg,
-            "render_s": round(time.time() - t0, 2), "draw_s": round(drawn, 2)}
+            "render_s": round(time.time() - t0, 2), "draw_s": round(drawn, 2), "warnings": warnings}
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ eq(len(model.asked), 1)                                                        #
 eq([s["name"] for s in p["sections"]][4], "The Regulatory Convergence")        # S-02: the sponsor "section" is gone
 eq(len(p["sections"]), 9); eq(p["sponsor_after"], 4)
 eq(p["sections"][7]["facts"], ["F036"]); assert {"A047", "A048"} <= set(p["sections"][7]["analysis"])   # X-01
-eq(p["hooks"][1]["event_date"], "1 August 2012")                               # X-02
+eq(p["hooks"][1]["event_date"], "August 1, 2012")                               # X-02
 assert "F999" not in p["hooks"][1]["facts"] and "A076" not in p["hooks"][1]["facts"]
 has("\n".join(ctx["script_plan_flags"]), "section for the sponsor slot", "F999")
 eq(stage.pieces(ctx)[:3], ["plan", "section-01", "section-02"]); eq(len(stage.pieces(ctx)), 14)
@@ -61,20 +61,20 @@ def sec(n, sentences):
 
 words = lambda k: " ".join(["plain"] * k) + "."
 out = sec(1, [
-    {"text": "On August 1, 2012, Knight Capital Group experienced a software deployment error. [visual: a headline]", "facts": ["F087"], "analysis": [], "beat": "hook", "visual": V("the date", "timeline")},
+    {"text": "On August 1, 2012, Knight Capital Group experienced a software deployment error. [visual: a headline]", "facts": ["F087"], "analysis": [], "beat": "hook", "visual": V("the date", "event")},
     {"text": "The error cost the firm roughly $440 million (F089).", "facts": [], "analysis": [], "beat": "none", "visual": V("a screen showing 98% confidence")},
-    {"text": "Why do systems sold as autonomous keep failing to deliver?", "facts": [], "analysis": [], "beat": "promise", "visual": V("the question", "text")},
+    {"text": "Why do systems sold as autonomous keep failing to deliver?", "facts": [], "analysis": [], "beat": "promise", "visual": V("the question", "statement")},
     {"text": "[SPONSOR SLOT]", "facts": [], "analysis": [], "beat": "none", "visual": V()},
     {"text": "The judgment was not analyzed, and 95% of pilots failed. " + words(95), "facts": ["F005", "A001"], "analysis": ["A001"], "beat": "none", "visual": V()}])
 t = [s["text"] for s in out["sentences"]]
-eq(t[0], "On 1 August 2012, Knight Capital Group experienced a software deployment error.")          # S-01, X-02
+eq(t[0], "On August 1, 2012, Knight Capital Group experienced a software deployment error.")          # S-01, X-02
 eq(t[1], "The error cost the firm roughly $440 million."); eq(out["sentences"][1]["facts"], ["F089"])  # an id in the text becomes a tag
 eq(len(t), 4)                                                                                         # the sponsor line is not a sentence
 has(t[3], "The judgement was not analysed, and 95 percent of pilots failed.")                          # X-03, P-13
 eq(out["sentences"][1]["visual"]["what"], ""); has("\n".join(out["flags"]), "Python cleared the hint")   # S-04
 eq(out["sentences"][3]["facts"], ["F005"]); eq(out["sentences"][3]["analysis"], ["A001"])
 eq(out["problems"], []); eq(len(model.asked), 1)
-has(model.asked[0], "Begin with this event, told as action in a full sentence: In 1 August 2012,", "about 9 sentences", "Do not read out the title")
+has(model.asked[0], "Begin with this event, told as action in a full sentence: In August 1, 2012,", "about 9 sentences", "Do not read out the title")
 for n in range(2, 9):
     budget = p["sections"][n - 1]["words"]
     sec(n, [{"text": words(budget // 2), "facts": [], "analysis": [], "beat": "none", "visual": V()}] * 2)
@@ -109,7 +109,7 @@ eq(lines[0]["text"], "Design patterns come in [NEXT EPISODE].")                 
 old_edit = pilot["edits"]["accepted"][0]
 assert "[visual:" in old_edit["text"]
 model.answers.append({"edits": [
-    {"sentence": "S01-03", "action": "replace", "text": "Why does software sold as autonomous keep failing? [visual: the question on screen]", "facts": [], "analysis": [], "visual": V("the question", "text"), "reason": "plainer"},
+    {"sentence": "S01-03", "action": "replace", "text": "Why does software sold as autonomous keep failing? [visual: the question on screen]", "facts": [], "analysis": [], "visual": V("the question", "statement"), "reason": "plainer"},
     {"sentence": "S09-02", "action": "replace", "text": "The Architect decides where agency ends.", "facts": [], "analysis": ["A081"], "visual": V(), "reason": "shorter"},
     {"sentence": "S01-02", "action": "replace", "text": "The error cost the firm roughly $999 million.", "facts": ["F089"], "analysis": [], "visual": V(), "reason": "bigger"},
     {"sentence": "S09-05", "action": "delete", "text": "x", "facts": [], "analysis": [], "visual": V(), "reason": "cut"}]})
@@ -127,9 +127,26 @@ report.report(job, ctx, log)
 data = json.loads((ep / "script.json").read_text())
 md = (ep / "script.md").read_text()
 eq(data["title"], "95%. 80%. 28%. Why 'autonomous' AI keeps failing"); eq(data["sections"][8]["chapter"], "What each role must decide")
-eq(data["sentences"][0]["visual"]["show"], "timeline")
+eq(data["sentences"][0]["visual"]["show"], "event")
 assert all("[" not in s["text"].replace("[NEXT EPISODE]", "") for s in data["sentences"])
 eq(data["sentences"][1]["words"], 12)                                          # "$440 million" is six spoken words
 has(md, "Title (screen)", "Promise (spoken)", "chapter: What each role must decide"); hasnt(md, "Sponsor Slot (", "—")
+# ---- a day the facts do not give is removed (ep02 opened "On 1 January 2021"; the article says "in 2021")
+out = sec(1, [
+    {"text": "On 3 August 2012, Knight Capital Group experienced a software deployment error.", "facts": ["F087"], "analysis": [], "beat": "hook", "visual": V("the date", "event")},
+    {"text": "The error cost the firm roughly $440 million.", "facts": ["F089"], "analysis": [], "beat": "none", "visual": V()},
+    {"text": "Why do systems sold as autonomous keep failing to deliver?", "facts": [], "analysis": [], "beat": "promise", "visual": V("the question", "statement")},
+    {"text": "The judgment was not analyzed, and 95% of pilots failed. " + words(95), "facts": ["F005", "A001"], "analysis": ["A001"], "beat": "none", "visual": V()}])
+eq(out["sentences"][0]["text"], "In August 2012, Knight Capital Group experienced a software deployment error.")
+fp = {"sections": [], "sponsor_after": 1, "hooks": [{"id": "H001", "event_date": "January 1, 2021", "event": "The authority fined the tax office.",
+      "opening": "On January 1, 2021, the authority fined the tax office.", "consequence": "", "facts": ["F1"]}]}
+notes = []
+steps.fix_plan(fp, {"F1": {"statement": "The authority fined the tax office in 2021.", "quote": ""}}, {}, notes)
+eq((fp["hooks"][0]["event_date"], fp["hooks"][0]["opening"]), ("2021", "In 2021, the authority fined the tax office.")); has(" ".join(notes), "more exact than the facts")
+# list numbering in a visual hint is not a figure (ep02: five hints for "1. Eliminate" ... "5. Redress" were cleared)
+_sent, _facts = {"text": "Eliminate the hazard first.", "visual": {"what": "1. Eliminate"}}, [{"statement": "Five levels of control exist.", "quote": ""}]
+eq(common.hint_numbers_ok(_sent, _facts), True)
+_sent["visual"]["what"] = "A bar of 73 percent"
+eq(common.hint_numbers_ok(_sent, _facts), False)                                  # a real stray number is still caught
 model.done()
 print("script: all tests pass")

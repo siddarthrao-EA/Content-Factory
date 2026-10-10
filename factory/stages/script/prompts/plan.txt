@@ -2,7 +2,7 @@ Plan a YouTube script of $words_min to $words_max spoken words (the sponsor slot
 
 Plan:
 - hooks: exactly 3 genuinely different openings. Each one is an action taken by a named actor on a date: a company launched something, a regulator fined someone, a firm lost money on a day. A study, a survey or a statistic is not an event; statistics may support the hook but cannot be the hook. Each hook:
-  - event_date: when it happened (it must contain the year).
+  - event_date: when it happened (it must contain the year). Give it only as exactly as the facts do: a year if the facts give a year, a month only if they name the month, a day only if they name the day. Never add a day or a month that the facts do not state.
   - event: who did what, in one plain sentence.
   - opening: the event told as one spoken sentence that names the actor and the date, written as it would be said aloud (not as "date: event").
   - consequence: what it cost or caused.

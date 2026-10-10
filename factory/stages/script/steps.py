@@ -11,14 +11,14 @@ from pathlib import Path
 
 from ... import config
 from ...runner.core import StopRun
-from ...textfix import british, fix_strings
+from ...textfix import british, fix_strings, given_dates
 from .common import (NEXT, ROLES, banned_from_profile, call, check_sentence, clean_narration, fact_numbers, hint_numbers_ok,
-                     numbers_in, profile_text, prompt, settings, spoken_words, words_of)
+                     numbers_in, profile_text, prompt, settings, spoken_words, support_text, words_of)
 
 S = {"type": "string"}
 T = {**S, "minLength": 3}
 IDS = {"type": "array", "items": S}
-SHOWS = ["number", "chart", "diagram", "timeline", "document", "quotation", "person_or_place", "text"]
+SHOWS = ["statement", "number", "event", "comparison", "chart", "process", "structure", "ranking", "evidence", "slot"]       # the ten visual families (Rev 7)
 HOOK = {"type": "object", "required": ["id", "event_date", "event", "opening", "consequence", "ruled_out", "bridge", "facts"],
         "properties": {"id": S, "event_date": S, "event": S, "opening": T, "consequence": S, "ruled_out": S, "bridge": S, "facts": IDS}}
 PLAN = {"type": "object", "required": ["hooks", "chosen_hook", "why", "thesis", "title", "promise", "sections", "order_reason", "sponsor_after"],
@@ -69,6 +69,16 @@ def fix_plan(p, facts, analysis, notes):
     if at is not None:
         p["sections"] = secs
         p["sponsor_after"] = at if 1 <= at < len(secs) else p["sponsor_after"]
+    # A day or month the facts do not give is removed from a hook's date, in the plan and in the sentence that
+    # will open the video: the facts decide how exact a date may be (Rev 6.4).
+    for h in p["hooks"]:
+        support = support_text([facts[x] for x in h["facts"] if x in facts])
+        for key in ("event_date", "event", "opening", "consequence"):
+            if h.get(key):
+                fixed = given_dates(h[key], support)
+                if fixed != h[key]:
+                    notes.append(f"hook {h['id']}: the date in \"{h[key][:60]}\" was more exact than the facts; Python used the facts' own precision")
+                    h[key] = fixed
     # Ids that do not exist never reach a section; they are dropped, not sent back for a retry (X-01).
     for group in p["sections"] + p["hooks"]:
         for key, known in (("facts", facts), ("analysis", analysis)):
@@ -248,6 +258,7 @@ def section(job, ctx, log, n):
         kept = []
         for s in ans["sentences"]:
             s["text"], ids = clean_narration(s["text"])
+            s["text"] = given_dates(s["text"], support_text(linked(s)))      # no day or month the facts do not give
             for i in ids:                                             # an id written into the sentence becomes a tag
                 key = "facts" if i[0] == "F" else "analysis"
                 if i not in s[key]:
@@ -328,6 +339,8 @@ def apply(job, ctx, log):
             continue
         # Python's own repairs first (S-01: a stage note inside the text is removed, never spoken).
         text, found = clean_narration(e["text"])
+        text = given_dates(text, support_text([facts[x] for x in e["facts"] + found if x in facts] +
+                                              [analysis[x] for x in e["analysis"] + found if x in analysis]))
         new = {"text": text, "facts": list(e["facts"]), "analysis": list(e["analysis"]), "beat": old["beat"],
                "visual": {**e["visual"], "what": british(e["visual"].get("what", ""))}}
         for x in found:

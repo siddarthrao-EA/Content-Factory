@@ -128,6 +128,11 @@ note = model.asked[-1].split("Your previous answer")[1]
 has(note, "is the example from the voice profile", "every title uses the same numbers")
 eq(ctx["spin_meta"]["answer"]["titles"][1]["text"], "95%. 80%. Why does enterprise AI fail to deliver value?")   # P-13
 hasnt(ctx["spin_meta"]["answer"]["hook_lines"][0]["text"], "A031")
+# ep02: the model wrote the hook lines as one block of two sentences; Python splits it, with no retry
+asked = len(model.asked)
+model.answers += [{"titles": good, "hook_lines": [{"text": "This video shows where harm is priced. It then asks who pays for it.", "facts": []}], "tags": ["enterprise AI"] * 8}]
+meta.write(job, ctx, log)
+eq(len(model.asked) - asked, 1); eq([x["text"] for x in ctx["spin_meta"]["answer"]["hook_lines"]], ["This video shows where harm is priced.", "It then asks who pays for it."])
 from factory.stages.spinoffs import meta as meta_mod
 meta_mod._check_link = lambda url, timeout: "couldn't check (the site answered 403)" if "gartner" in url or "rand" in url else "ok"
 script["sections"][4]["chapter"] = "Where the law draws the line"

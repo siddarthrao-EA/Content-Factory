@@ -1,26 +1,639 @@
 {
- "architecture_evolve": [ 12, {  "title": "From automation to a gated boundary",  "tag": "Analysis",  "items": [   "A model scores every contract",   "Scores above the threshold execute without a human",   "Uncertain cases stop at a gate",   "A recorded human approval releases the write"  ] }],
- "concept_diagram": [ 10, {  "title": "Kant's two conditions for autonomy",  "tag": "Analysis",  "items": [   "Epistemic agency: generating knowledge",   "Executive agency: committing to action"  ] }],
- "process_flow": [ 12, {  "title": "Three questions before sign-off",  "tag": "Analysis",  "items": [   "Does the system reason under genuine uncertainty, or execute a fixed rule?",   "Does the system act, or does a human commit the action?",   "Is the human-oversight boundary drawn at the risk and uncertainty line?"  ] }],
- "bar_chart": [ 10, {  "title": "Share of AI projects that fail to deliver",  "tag": "Source: MIT Project NANDA, The GenAI Divide: State of AI in Business 2025",  "items": [   "MIT Project NANDA: 95%",   "RAND Corporation: 80%",   "Gartner: 72%"  ] }],
- "timeline": [ 12, {  "title": "Three disciplines, one boundary",  "tag": "Analysis",  "items": [   "1848: Mill sets the limits of intervention",   "1921: Knight separates risk from uncertainty",   "2024: The EU AI Act requires human oversight"  ] }],
- "cost_accumulator": [ 10, {  "title": "Article 99 fines",  "tag": "Source: Regulation (EU) 2024/1689, Article 99(4)",  "items": [   "Fixed fine, up to: €15 million",   "Share of worldwide turnover: 3%",   "For a €500 million company: €15 million"  ] }],
- "big_number": [ 6, {  "title": "of enterprise generative AI pilots produced no measurable value",  "text": "95%",  "tag": "Source: MIT Project NANDA, The GenAI Divide: State of AI in Business 2025" }],
- "kinetic_text": [ 7, {  "text": "The failure is not a lack of capability, but a failure of definition.",  "tag": "Analysis" }],
- "thesis_card": [ 8, {  "title": "The argument",  "text": "A firm prices correctly when it automates the risk side and keeps a human accountable for the uncertainty side.",  "tag": "Analysis" }],
- "quote_card": [ 9, {  "title": "Rich Barton, chief executive, Zillow Group",  "text": "The unpredictability in forecasting home prices far exceeds what we anticipated.",  "tag": "Source: Zillow Group Inc., Q3 2021 earnings disclosure" }],
- "document_highlight": [ 10, {  "title": "Regulation (EU) 2024/1689, Article 14",  "text": "High-risk AI systems shall be designed and developed in such a way that they can be effectively overseen by natural persons.",  "tag": "Source: Regulation (EU) 2024/1689 (the EU AI Act), Article 14" }],
- "photo_frame": [ 6, {  "title": "Frank Knight",  "text": "Risk, Uncertainty and Profit, 1921",  "tag": "Source: Frank H. Knight, Risk, Uncertainty, and Profit" }],
- "role_triptych": [ 12, {  "title": "Defining the autonomy boundary",  "tag": "Analysis",  "items": [   "Architect: Decide where agency ends and human judgement begins",   "Engineer: Build mechanisms that enforce that boundary",   "Principal: Price the cost of that boundary into the business model"  ] }],
- "provenance_tag": [ 2, {  "tag": "Source: Regulation (EU) 2024/1689, Article 99(4)" }],
- "chapter_card": [ 2.5, {  "title": "The Economic Boundary" }],
- "source_card": [ 8, {  "title": "Sources (1 of 2)",  "first": 1,  "items": [   "MIT Project NANDA, The GenAI Divide: State of AI in Business 2025 (2025)",   "RAND Corporation, enterprise AI project outcomes analysis (2025)",   "Gartner, survey of 782 infrastructure and operations leaders (April 2026)",   "Boston Consulting Group, The Widening AI Value Gap (2025)",   "Frank H. Knight, Risk, Uncertainty, and Profit (1921), Part III",   "John Stuart Mill, Principles of Political Economy (1848), Book V, Chapter XI",   "Regulation (EU) 2024/1689 (the EU AI Act), Article 14, Human Oversight"  ] }],
- "placeholder_card": [ 5, {  "text": "A montage of logos from BCG, RAND Corporation, and Gartner.",  "wanted": "template_needed",  "tag": "Source: Boston Consulting Group, Build for the Future" }],
- "sponsor_card": [ 5, {}],
- "end_screen": [ 8, {}],
- "brand_intro_outro": [ 4, {  "title": "95%. 80%. 28%. Why 'autonomous' AI keeps failing" }],
- "architecture_evolve#two": [ 8, {  "title": "From a score to a gate",  "tag": "Analysis",  "items": [   "A model scores every contract",   "Uncertain cases stop at a gate"  ] }],
- "event_card": [ 7, {  "title": "Knight Capital deploys new trading code, and loses $440 million in 45 minutes",  "text": "1 August 2012",  "tag": "Source: U.S. Securities and Exchange Commission, proceeding against Knight Capital Americas LLC" }],
- "figure_diagram": [ 24, {  "tag": "Source: Frank H. Knight, Risk, Uncertainty, and Profit",  "diagram": {   "title": "The risk and uncertainty boundary",   "zones": [    {     "id": "z1",     "label": "Risk zone, automated",     "note": "Knowable probability distribution"    },    {     "id": "z2",     "label": "Uncertainty zone, gated",     "note": "Judgement required, human-owned"    }   ],   "boxes": [    {     "id": "b1",     "zone": "z1",     "label": "Confidence score"    },    {     "id": "b2",     "zone": "z1",     "label": "Decision executes, no human gate"    },    {     "id": "b3",     "zone": "z2",     "label": "Human overseer"    },    {     "id": "b4",     "zone": "",     "label": "Budget holder"    },    {     "id": "b5",     "zone": "",     "label": "Regulator"    }   ],   "arrows": [    {     "from": "b4",     "to": "z1",     "label": "funds"    },    {     "from": "b5",     "to": "z2",     "label": "enforces the boundary"    },    {     "from": "b1",     "to": "b2",     "label": ""    }   ],   "boundary": {    "between": [     "z1",     "z2"    ],    "gate": "The gate"   }  },  "stages": [   {    "at": 0,    "show": [     "z1",     "b1"    ]   },   {    "at": 5,    "show": [     "b2",     "b1>b2"    ]   },   {    "at": 9,    "show": [     "z2",     "boundary"    ]   },   {    "at": 14,    "show": [     "b3"    ]   },   {    "at": 18,    "show": [     "b4",     "b4>z1",     "b5",     "b5>z2"    ]   }  ] }],
- "figure_frame": [ 6, {  "image": "SAMPLE",  "text": "Figure 3: the risk/uncertainty boundary as a system context diagram.",  "tag": "Analysis" }]
+ "architecture_evolve": [
+  12,
+  {
+   "title": "From automation to a gated boundary",
+   "tag": "Analysis",
+   "items": [
+    "A model scores every contract",
+    "Scores above the threshold execute without a human",
+    "Uncertain cases stop at a gate",
+    "A recorded human approval releases the write"
+   ]
+  }
+ ],
+ "concept_diagram": [
+  10,
+  {
+   "title": "Kant's two conditions for autonomy",
+   "tag": "Analysis",
+   "items": [
+    "Epistemic agency: generating knowledge",
+    "Executive agency: committing to action"
+   ]
+  }
+ ],
+ "process_flow": [
+  12,
+  {
+   "title": "Three questions before sign-off",
+   "tag": "Analysis",
+   "items": [
+    "Does the system reason under genuine uncertainty, or execute a fixed rule?",
+    "Does the system act, or does a human commit the action?",
+    "Is the human-oversight boundary drawn at the risk and uncertainty line?"
+   ]
+  }
+ ],
+ "bar_chart": [
+  10,
+  {
+   "title": "Share of AI projects that fail to deliver",
+   "tag": "Source: MIT Project NANDA, The GenAI Divide: State of AI in Business 2025",
+   "items": [
+    "MIT Project NANDA: 95%",
+    "RAND Corporation: 80%",
+    "Gartner: 72%"
+   ]
+  }
+ ],
+ "timeline": [
+  12,
+  {
+   "title": "Three disciplines, one boundary",
+   "tag": "Analysis",
+   "items": [
+    "1848: Mill sets the limits of intervention",
+    "1921: Knight separates risk from uncertainty",
+    "2024: The EU AI Act requires human oversight"
+   ]
+  }
+ ],
+ "cost_accumulator": [
+  10,
+  {
+   "title": "Article 99 fines",
+   "tag": "Source: Regulation (EU) 2024/1689, Article 99(4)",
+   "items": [
+    "Fixed fine, up to: €15 million",
+    "Share of worldwide turnover: 3%",
+    "For a €500 million company: €15 million"
+   ]
+  }
+ ],
+ "big_number": [
+  6,
+  {
+   "title": "of enterprise generative AI pilots produced no measurable value",
+   "text": "95%",
+   "tag": "Source: MIT Project NANDA, The GenAI Divide: State of AI in Business 2025"
+  }
+ ],
+ "kinetic_text": [
+  7,
+  {
+   "text": "The failure is not a lack of capability, but a failure of definition.",
+   "tag": "Analysis"
+  }
+ ],
+ "thesis_card": [
+  8,
+  {
+   "title": "The argument",
+   "text": "A firm prices correctly when it automates the risk side and keeps a human accountable for the uncertainty side.",
+   "tag": "Analysis"
+  }
+ ],
+ "quote_card": [
+  9,
+  {
+   "title": "Rich Barton, chief executive, Zillow Group",
+   "text": "The unpredictability in forecasting home prices far exceeds what we anticipated.",
+   "tag": "Source: Zillow Group Inc., Q3 2021 earnings disclosure"
+  }
+ ],
+ "document_highlight": [
+  10,
+  {
+   "title": "Regulation (EU) 2024/1689, Article 14",
+   "text": "High-risk AI systems shall be designed and developed in such a way that they can be effectively overseen by natural persons.",
+   "tag": "Source: Regulation (EU) 2024/1689 (the EU AI Act), Article 14"
+  }
+ ],
+ "photo_frame": [
+  6,
+  {
+   "title": "Frank Knight",
+   "text": "Risk, Uncertainty and Profit, 1921",
+   "tag": "Source: Frank H. Knight, Risk, Uncertainty, and Profit"
+  }
+ ],
+ "role_triptych": [
+  12,
+  {
+   "title": "Defining the autonomy boundary",
+   "tag": "Analysis",
+   "items": [
+    "Architect: Decide where agency ends and human judgement begins",
+    "Engineer: Build mechanisms that enforce that boundary",
+    "Principal: Price the cost of that boundary into the business model"
+   ]
+  }
+ ],
+ "provenance_tag": [
+  2,
+  {
+   "tag": "Source: Regulation (EU) 2024/1689, Article 99(4)"
+  }
+ ],
+ "chapter_card": [
+  3,
+  {
+   "title": "What each role must decide",
+   "chapter": 3,
+   "of": 7
+  }
+ ],
+ "source_card": [
+  8,
+  {
+   "title": "Sources (1 of 2)",
+   "first": 1,
+   "items": [
+    "MIT Project NANDA, The GenAI Divide: State of AI in Business 2025 (2025)",
+    "RAND Corporation, enterprise AI project outcomes analysis (2025)",
+    "Gartner, survey of 782 infrastructure and operations leaders (April 2026)",
+    "Boston Consulting Group, The Widening AI Value Gap (2025)",
+    "Frank H. Knight, Risk, Uncertainty, and Profit (1921), Part III",
+    "John Stuart Mill, Principles of Political Economy (1848), Book V, Chapter XI",
+    "Regulation (EU) 2024/1689 (the EU AI Act), Article 14, Human Oversight"
+   ]
+  }
+ ],
+ "placeholder_card": [
+  5,
+  {
+   "text": "A montage of logos from BCG, RAND Corporation, and Gartner.",
+   "wanted": "template_needed",
+   "tag": "Source: Boston Consulting Group, Build for the Future"
+  }
+ ],
+ "text_card": [
+  8,
+  {
+   "text": "A manual review of one call in fifty cannot show that the other forty-nine went well.",
+   "items": [
+    "The regulator now expects evidence for every customer, not for a sample.",
+    "A reviewer can sample calls, but cannot read them all."
+   ],
+   "tag": "Analysis"
+  }
+ ],
+ "sponsor_card": [
+  5,
+  {}
+ ],
+ "end_screen": [
+  8,
+  {
+   "text": "The Architecture of Trust"
+  }
+ ],
+ "brand_intro_outro": [
+  4,
+  {
+   "title": "95%. 80%. 28%. Why 'autonomous' AI keeps failing"
+  }
+ ],
+ "architecture_evolve#two": [
+  8,
+  {
+   "title": "From a score to a gate",
+   "tag": "Analysis",
+   "items": [
+    "A model scores every contract",
+    "Uncertain cases stop at a gate"
+   ]
+  }
+ ],
+ "event_card": [
+  7,
+  {
+   "title": "Knight Capital deploys new trading code, and loses $440 million in 45 minutes",
+   "text": "August 1, 2012",
+   "tag": "Source: U.S. Securities and Exchange Commission, proceeding against Knight Capital Americas LLC"
+  }
+ ],
+ "figure_diagram": [
+  14,
+  {
+   "diagram": {
+    "title": "Autonomy as a loop",
+    "zones": [
+     {
+      "id": "z1",
+      "label": "Organisation",
+      "note": ""
+     },
+     {
+      "id": "z2",
+      "label": "Outside world",
+      "note": ""
+     }
+    ],
+    "boxes": [
+     {
+      "id": "b1",
+      "zone": "z1",
+      "label": "Model scores each case"
+     },
+     {
+      "id": "b2",
+      "zone": "z1",
+      "label": "Human reviews uncertain cases"
+     },
+     {
+      "id": "b3",
+      "zone": "z2",
+      "label": "Regulator audits the record"
+     },
+     {
+      "id": "b4",
+      "zone": "",
+      "label": "Customer"
+     }
+    ],
+    "arrows": [
+     {
+      "from": "b1",
+      "to": "b2",
+      "label": "uncertain"
+     },
+     {
+      "from": "b2",
+      "to": "b3",
+      "label": ""
+     },
+     {
+      "from": "b4",
+      "to": "z1",
+      "label": "requests"
+     }
+    ],
+    "boundary": {
+     "between": [
+      "z1",
+      "z2"
+     ],
+     "gate": ""
+    }
+   },
+   "stages": [
+    {
+     "at": 0.5,
+     "show": [
+      "z1",
+      "b1",
+      "b2",
+      "b1>b2"
+     ]
+    },
+    {
+     "at": 6,
+     "show": [
+      "z2",
+      "boundary",
+      "b3",
+      "b2>b3"
+     ]
+    },
+    {
+     "at": 10,
+     "show": [
+      "b4",
+      "b4>z1"
+     ]
+    }
+   ],
+   "tag": "Source: the article, Figure 3"
+  }
+ ],
+ "figure_frame": [
+  6,
+  {
+   "image": "SAMPLE",
+   "text": "Figure 3: the risk/uncertainty boundary as a system context diagram.",
+   "tag": "Analysis"
+  }
+ ],
+ "statement": [
+  6,
+  {
+   "text": "Harm that is not designed out is priced in later, and larger.",
+   "tag": "Analysis"
+  }
+ ],
+ "statement#long": [
+  8,
+  {
+   "text": "Trust is not a feeling about a machine. It is an accepted vulnerability, and a decision about who carries the loss when the machine is wrong.",
+   "tag": "Analysis"
+  }
+ ],
+ "number": [
+  6,
+  {
+   "title": "Documented AI incidents",
+   "measure": "Worldwide, number of incidents logged",
+   "text": "+55%",
+   "items": [
+    "on 2024",
+    "233: 2024",
+    "362: 2025"
+   ],
+   "tag": "Source: AI Incident Database"
+  }
+ ],
+ "number#stat": [
+  6,
+  {
+   "title": "Share of projects that fail",
+   "text": "95%",
+   "items": [
+    "of enterprise pilots, 2025"
+   ],
+   "tag": "Source: MIT Project NANDA"
+  }
+ ],
+ "number#picto": [
+  6,
+  {
+   "title": "Willing to trust AI",
+   "text": "46%",
+   "pictogram": {
+    "count": 5,
+    "of": 10,
+    "icon": "person"
+   },
+   "tag": "Source: KPMG and University of Melbourne, 2025"
+  }
+ ],
+ "event": [
+  6,
+  {
+   "text": "October 2, 2023",
+   "title": "Cruise robotaxi drags a pedestrian about 20 feet",
+   "tag": "Source: California DMV"
+  }
+ ],
+ "event#ruler": [
+  8,
+  {
+   "title": "A trust failure, dated",
+   "items": [
+    "Oct 2, 2023: Incident",
+    "Nov 2023: CEO resigns",
+    "Dec 2024: GM ends robotaxi"
+   ],
+   "tag": "Source: California DMV; Quinn Emanuel"
+  }
+ ],
+ "event#both": [
+  9,
+  {
+   "text": "October 2, 2023",
+   "title": "Cruise robotaxi drags a pedestrian",
+   "items": [
+    "Oct 2, 2023: Incident",
+    "Nov 2023: CEO resigns",
+    "Dec 2024: GM ends robotaxi"
+   ],
+   "tag": "Source: California DMV"
+  }
+ ],
+ "evidence": [
+  8,
+  {
+   "text": "Over himself, over his own body and mind, the individual is sovereign.",
+   "title": "John Stuart Mill",
+   "items": [
+    "On Liberty, 1859"
+   ],
+   "tag": "Source: J. S. Mill, On Liberty (1859)"
+  }
+ ],
+ "slot": [
+  5,
+  {
+   "title": "John Stuart Mill",
+   "text": "J. S. Mill, 1806 to 1873"
+  }
+ ],
+ "intro_card": [
+  4,
+  {
+   "title": "95%. 80%. 28%. Why autonomous AI keeps failing"
+  }
+ ],
+ "next_episode_card": [
+  4,
+  {
+   "text": "The Architecture of Trust"
+  }
+ ],
+ "chart": [
+  9,
+  {
+   "title": "Trust in self-driving cars",
+   "measure": "US drivers who would trust a fully self-driving car, %",
+   "items": [
+    "2022: 15%",
+    "2023: 9%",
+    "2024: 9%",
+    "2025: 13%"
+   ],
+   "marker": {
+    "at": "2023",
+    "label": "Cruise incident"
+   },
+   "tag": "Source: AAA annual survey"
+  }
+ ],
+ "chart#bars": [
+  8,
+  {
+   "title": "Share of AI projects that fail",
+   "measure": "Per cent of projects",
+   "items": [
+    "MIT Project NANDA: 95%",
+    "RAND Corporation: 80%",
+    "Gartner: 72%",
+    "McKinsey: 28%"
+   ],
+   "tag": "Source: published surveys"
+  }
+ ],
+ "comparison": [
+  9,
+  {
+   "title": "Two ways to decide",
+   "measure": "Manual review vs full coverage",
+   "items": [
+    "Manual sample | 2% of calls reviewed | 98% unseen | Evidence: a sample",
+    "Full coverage | 100% of calls read | Humans see flags | Evidence: every case"
+   ],
+   "icons": [
+    "person",
+    "ai"
+   ],
+   "active": 1,
+   "tag": "Source: Old Street Mutual brief"
+  }
+ ],
+ "comparison#three": [
+  9,
+  {
+   "title": "What each role must decide",
+   "items": [
+    "Architect | Draws the boundary",
+    "Engineer | Builds the gate",
+    "Principal | Signs off go-live"
+   ],
+   "active": 0,
+   "tag": "Analysis"
+  }
+ ],
+ "ranking": [
+  10,
+  {
+   "title": "Five controls, ranked",
+   "measure": "Most to least effective at preventing harm",
+   "top_label": "Most effective",
+   "bottom_label": "Least effective",
+   "items": [
+    "Eliminate | Do not build the capability",
+    "Substitute | Route to a lower-risk method",
+    "Engineer | Guardrails in the execution path",
+    "Govern | Policy, review, escalation",
+    "Redress | Compensation once harm has occurred"
+   ],
+   "tag": "Source: CDC NIOSH, hierarchy of controls"
+  }
+ ],
+ "diagram": [
+  12,
+  {
+   "title": "From clause to risk score",
+   "measure": "One path, one gate, one bypass",
+   "items": [
+    "Clause | Contract text",
+    "Model | Scores risk",
+    "Risk score | 0 to 100"
+   ],
+   "icons": [
+    "document",
+    "ai",
+    "chart"
+   ],
+   "numbered": true,
+   "gate": {
+    "after": 1,
+    "text": "Human gate"
+   },
+   "bypass": {
+    "from": 0,
+    "to": 2,
+    "label": "Bypass: no review"
+   },
+   "tag": "Source: Old Street Mutual brief"
+  }
+ ],
+ "diagram#chain": [
+  12,
+  {
+   "title": "Four stages of the pipeline",
+   "items": [
+    "Ingest",
+    "Script",
+    "Voice",
+    "Storyboard",
+    "Visuals",
+    "Assembly"
+   ],
+   "tag": "Analysis"
+  }
+ ],
+ "diagram#structure": [
+  14,
+  {
+   "diagram": {
+    "title": "Where the boundary sits",
+    "zones": [
+     {
+      "id": "z1",
+      "label": "Risk zone",
+      "note": ""
+     },
+     {
+      "id": "z2",
+      "label": "Uncertainty zone",
+      "note": ""
+     }
+    ],
+    "boxes": [
+     {
+      "id": "b1",
+      "zone": "z1",
+      "label": "Pricing",
+      "tagline": "Automated",
+      "icon": "ai"
+     },
+     {
+      "id": "b2",
+      "zone": "z1",
+      "label": "Model",
+      "tagline": "Measured",
+      "icon": "chart"
+     },
+     {
+      "id": "b3",
+      "zone": "z2",
+      "label": "Judgement",
+      "tagline": "Human-owned",
+      "icon": "person"
+     },
+     {
+      "id": "b4",
+      "zone": "z2",
+      "label": "Regulator",
+      "tagline": "Enforces",
+      "icon": "regulator"
+     }
+    ],
+    "arrows": [],
+    "boundary": {
+     "between": [
+      "z1",
+      "z2"
+     ],
+     "gate": "Human gate"
+    }
+   },
+   "stages": [
+    {
+     "at": 0.5,
+     "show": [
+      "z1",
+      "b1",
+      "b2"
+     ]
+    },
+    {
+     "at": 5,
+     "show": [
+      "boundary",
+      "z2"
+     ]
+    },
+    {
+     "at": 8,
+     "show": [
+      "b3",
+      "b4"
+     ]
+    }
+   ],
+   "tag": "Analysis"
+  }
+ ]
 }

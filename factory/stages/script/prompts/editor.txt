@@ -5,7 +5,7 @@ Propose at most 12 specific edits, the ones that improve the script most. Answer
 - action: "replace" or "delete".
 - text: the new sentence exactly as the narrator will say it, and nothing else. Never put a note, a stage direction or anything in square brackets in text (the one exception is the placeholder [NEXT EPISODE], which stays where it is). For "delete", repeat the old sentence.
 - facts and analysis: the ids the new sentence relies on. Fact ids (F...) only in facts, analysis ids (A...) only in analysis.
-- visual: kind ("evidence" or "tone"), show (one of number, chart, diagram, timeline, document, quotation, person_or_place, text) and what (one short line naming what is shown). The visual goes here and only here, never inside text.
+- visual: kind ("evidence" or "tone"), show (the visual family: statement, number, event, comparison, chart, process, structure, ranking, evidence or slot) and what (one short line naming what is shown). The visual goes here and only here, never inside text.
 - reason: one line.
 
 Only use facts and analysis ids that the sentence's section already uses. Do not add new facts. Do not turn a question into a statement. Do not strengthen a claim beyond what its facts say.

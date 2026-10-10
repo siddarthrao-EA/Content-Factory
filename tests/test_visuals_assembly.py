@@ -42,13 +42,13 @@ sb = {"timeline": [
 # ---- Visuals
 vis.theme(job, ctx, log)
 eq(ctx["vis_jobs"]["B006"]["data"]["first"], 8); assert ctx["vis_jobs"]["B003"]["data"]["image"].endswith("source/images/image3.png")
-eq(ctx["vis_theme"]["provenance_tag_px"], 30)
+eq(ctx["vis_theme"]["provenance_tag_px"], 28)                                    # the Rev 7 theme: nothing under 28 px
 for b in ctx["vis_order"]:
     vis.render(job, ctx, log, b)
 done = ctx["vis_done"]
 eq(done["B002"]["template"], "event_card")
 eq(done["B003"]["template"], "figure_frame"); has(done["B003"]["note"], "the article's figure is shown framed")      # a figure never becomes a placeholder
-eq(done["B004"]["template"], "placeholder_card"); has(done["B004"]["note"], "bar_chart could not be rendered")       # VZ-04
+eq(done["B004"]["template"], "statement"); has(done["B004"]["note"], "bar_chart could not be rendered")               # VZ-04: a beat that cannot be drawn shows its own words, never a placeholder
 fps = ctx["vis_theme"]["video"]["fps"]
 for b in ("B002", "B003", "B004"):
     spec = ctx["vis_jobs"][b]
