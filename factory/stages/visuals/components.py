@@ -109,32 +109,70 @@ def icon(b, key, weight="regular", colour=None, px=80):
 
 
 # ---- nodes, connectors, zones ------------------------------------------------------------------
-def node(b, x, y, label, tagline=None, ic=None, state="inactive", w=320, h=240):
-    """A card of w x h with an 80 px icon, a 36 label and a 28 mono tag line. (x, y) is the top left.
-    state: inactive (grey border, ink icon), active (red 5 px border, filled red icon), dim (38% opacity)."""
+def node(b, x, y, label, tagline=None, ic=None, state="inactive", w=320, h=240, wrap=False):
+    """A card with an 80 px icon, a 36 label and a 28 mono tag line. (x, y) is the top left.
+    state: inactive (grey border, ink icon), active (red 5 px border, filled red icon), dim (38% opacity).
+    h="auto" sizes the card to its content (the label may wrap to two lines); an explicit h keeps the board layout.
+    The group carries .card, .reg and .fill (the two icon weights, one of them hidden) so a staged build can switch
+    a node to active and back with `set_active`."""
     active = state == "active"
+    auto = h == "auto"
+    flow = auto or wrap                     # content laid out from the top, the label may wrap to two lines
+    lab = label_mob = b.para(label, "label", w - 40, weight="medium", centre=True, max_lines=2) if flow else \
+        b.text(fit(b, label, "label", w - 40, weight="medium"), "label", b.fg, weight="medium")
+    mark_reg = icon(b, ic, "regular", b.th.ink, 80) if ic else None
+    mark_fill = icon(b, ic, "fill", b.th.accent, 80) if ic and mark_reg is not None else None
+    tag_mob = None
+    if tagline:
+        tag_mob = b.text(fit(b, str(tagline).upper(), "caption", w - 40, mono=True), "caption", b.th.slate, mono=True)
+    if flow:
+        lab_h = label_mob.height * U
+        content = (92 if mark_reg is not None else 0) + lab_h + (46 if tag_mob is not None else 0)
+        if auto:
+            h = max(28 + content + 28, 120)
     card = RoundedRectangle(corner_radius=16 / U, width=w / U, height=h / U, stroke_color=b.th.accent if active else b.th.line,
                             stroke_width=5 if active else 2).set_fill(b.th.surface, opacity=1)
     b.place(card, x + w / 2, y + h / 2)
-    parts = [card]
-    mark = icon(b, ic, "fill" if active else "regular", b.th.accent if active else b.th.ink, 80) if ic else None
     cx = x + w / 2
-    if mark is not None:
-        b.place(mark, cx, y + 28 + 40)
-        ly, ty = y + 150, y + 200
-        parts.append(mark)
+    parts = [card]
+    if flow:
+        top = y + (28 if auto else max(20, (h - content) / 2))
+        if mark_reg is not None:
+            for m in (mark_reg, mark_fill):
+                b.place(m, cx, top + 40)
+            top += 92
+        b.place(lab, cx, top + lab_h / 2)
+        ty = top + lab_h + 24
     else:
-        ly, ty = y + (100 if tagline else 120), y + 150
-    lab = b.text(fit(b, label, "label", w - 40, weight="medium"), "label", b.fg, weight="medium")
-    parts.append(b.place(lab, cx, ly))
-    if tagline:
-        tg = b.text(fit(b, str(tagline).upper(), "caption", w - 40, mono=True), "caption", b.th.slate, mono=True)
-        parts.append(b.place(tg, cx, ty))
+        if mark_reg is not None:
+            for m in (mark_reg, mark_fill):
+                b.place(m, cx, y + 28 + 40)
+            ly, ty = y + 150, y + 200
+        else:
+            ly, ty = y + (100 if tagline else 120), y + 150
+        b.place(lab, cx, ly)
+    parts.append(lab)
+    if mark_reg is not None:
+        (mark_fill if not active else mark_reg).set_opacity(0)
+        parts += [mark_reg, mark_fill]
+    if tag_mob is not None:
+        parts.append(b.place(tag_mob, cx, ty))
     g = VGroup(*parts)
     if state == "dim":
-        g.set_opacity(0.38)
+        for m in parts:
+            if m.get_fill_opacity() > 0 or m.get_stroke_opacity() > 0:
+                m.set_opacity(0.38)
+    g.card, g.reg, g.fill = card, mark_reg, mark_fill
     g.box = (x, y, w, h)
     return g
+
+
+def set_active(b, g, on):
+    """Animations that switch a node to (or from) the active look: red 5 px border and the filled red icon."""
+    anims = [g.card.animate.set_stroke(color=b.th.accent if on else b.th.line, width=5 if on else 2)]
+    if g.reg is not None:
+        anims += [g.reg.animate.set_opacity(0 if on else 1), g.fill.animate.set_opacity(1 if on else 0)]
+    return anims
 
 
 def connector(b, p1, p2, kind="solid", label=None, number=None, colour=None, width=None):
@@ -162,10 +200,33 @@ def connector(b, p1, p2, kind="solid", label=None, number=None, colour=None, wid
                       P(x2 - ux * s - px_ * s * 0.5, y2 - uy * s - py_ * s * 0.5), color=col_, stroke_width=0).set_fill(col_, opacity=1)
         parts.append(tip)
     if label:
-        parts.append(b.place(b.text(label, "caption", b.fg, weight="medium"), (x1 + x2) / 2, (y1 + y2) / 2 - 34))
+        t = b.text(label, "caption", b.fg, weight="medium")
+        if abs(x2 - x1) < abs(y2 - y1):                       # a vertical line: the label sits beside it
+            parts.append(b.place(t, (x1 + x2) / 2 + 20, (y1 + y2) / 2, "left"))
+        else:
+            parts.append(b.place(t, (x1 + x2) / 2, (y1 + y2) / 2 - 34))
     if number is not None:
         parts.append(badge(b, x1 + 22, y1, number))
     return VGroup(*parts)
+
+
+def elbow(b, points, kind="solid", label=None, label_at=None):
+    """A path through `points` (pixels) with the arrow at the last segment. Used where a straight line would cross a node:
+    a bypass runs down, across and up. The label, if any, is a red chip centred at `label_at`."""
+    parts = []
+    for p, q in zip(points[:-2], points[1:-1]):
+        if kind in ("dashed", "blocked"):
+            parts.append(DashedLine(P(*p), P(*q), color=b.th.accent, stroke_width=4, dash_length=14 / U, dashed_ratio=0.58))
+        else:
+            parts.append(Line(P(*p), P(*q), color=b.th.slate if kind != "active" else b.th.accent, stroke_width=4))
+    parts.append(connector(b, points[-2], points[-1], "active" if kind in ("dashed", "blocked") else kind))
+    g = VGroup(*parts)
+    if label:
+        cx, cy = label_at or ((points[0][0] + points[-1][0]) / 2, max(p[1] for p in points) + 40)
+        c = chip(b, 0, 0, label) if kind in ("dashed", "blocked") else b.text(label, "caption", b.fg, weight="medium")
+        b.place(c, cx, cy)
+        g.add(c)
+    return g
 
 
 def zone(b, x, y, w, h, name, colour=None):
@@ -191,4 +252,4 @@ def gate(b, x, y_top, y_bottom, text="HUMAN GATE"):
 
 
 __all__ = ["GX", "GY", "COLS", "GUT", "COLW", "col", "fit", "tag_bar", "frame_head", "footer", "chip", "badge", "icon", "node",
-           "connector", "zone", "gate", "FadeIn", "SIZES", "H"]
+           "connector", "elbow", "set_active", "zone", "gate", "FadeIn", "SIZES", "H"]

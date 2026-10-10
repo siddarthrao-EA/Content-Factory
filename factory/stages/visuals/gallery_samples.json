@@ -215,65 +215,59 @@
   }
  ],
  "figure_diagram": [
-  24,
+  14,
   {
-   "tag": "Source: Frank H. Knight, Risk, Uncertainty, and Profit",
    "diagram": {
-    "title": "The risk and uncertainty boundary",
+    "title": "Autonomy as a loop",
     "zones": [
      {
       "id": "z1",
-      "label": "Risk zone, automated",
-      "note": "Knowable probability distribution"
+      "label": "Organisation",
+      "note": ""
      },
      {
       "id": "z2",
-      "label": "Uncertainty zone, gated",
-      "note": "Judgement required, human-owned"
+      "label": "Outside world",
+      "note": ""
      }
     ],
     "boxes": [
      {
       "id": "b1",
       "zone": "z1",
-      "label": "Confidence score"
+      "label": "Model scores each case"
      },
      {
       "id": "b2",
       "zone": "z1",
-      "label": "Decision executes, no human gate"
+      "label": "Human reviews uncertain cases"
      },
      {
       "id": "b3",
       "zone": "z2",
-      "label": "Human overseer"
+      "label": "Regulator audits the record"
      },
      {
       "id": "b4",
       "zone": "",
-      "label": "Budget holder"
-     },
-     {
-      "id": "b5",
-      "zone": "",
-      "label": "Regulator"
+      "label": "Customer"
      }
     ],
     "arrows": [
      {
-      "from": "b4",
-      "to": "z1",
-      "label": "funds"
-     },
-     {
-      "from": "b5",
-      "to": "z2",
-      "label": "enforces the boundary"
-     },
-     {
       "from": "b1",
       "to": "b2",
+      "label": "uncertain"
+     },
+     {
+      "from": "b2",
+      "to": "b3",
       "label": ""
+     },
+     {
+      "from": "b4",
+      "to": "z1",
+      "label": "requests"
      }
     ],
     "boundary": {
@@ -281,47 +275,37 @@
       "z1",
       "z2"
      ],
-     "gate": "The gate"
+     "gate": ""
     }
    },
    "stages": [
     {
-     "at": 0,
+     "at": 0.5,
      "show": [
       "z1",
-      "b1"
-     ]
-    },
-    {
-     "at": 5,
-     "show": [
+      "b1",
       "b2",
       "b1>b2"
      ]
     },
     {
-     "at": 9,
+     "at": 6,
      "show": [
       "z2",
-      "boundary"
+      "boundary",
+      "b3",
+      "b2>b3"
      ]
     },
     {
-     "at": 14,
-     "show": [
-      "b3"
-     ]
-    },
-    {
-     "at": 18,
+     "at": 10,
      "show": [
       "b4",
-      "b4>z1",
-      "b5",
-      "b5>z2"
+      "b4>z1"
      ]
     }
-   ]
+   ],
+   "tag": "Source: the article, Figure 3"
   }
  ],
  "figure_frame": [
@@ -524,6 +508,132 @@
     "Redress | Compensation once harm has occurred"
    ],
    "tag": "Source: CDC NIOSH, hierarchy of controls"
+  }
+ ],
+ "diagram": [
+  12,
+  {
+   "title": "From clause to risk score",
+   "measure": "One path, one gate, one bypass",
+   "items": [
+    "Clause | Contract text",
+    "Model | Scores risk",
+    "Risk score | 0 to 100"
+   ],
+   "icons": [
+    "document",
+    "ai",
+    "chart"
+   ],
+   "numbered": true,
+   "gate": {
+    "after": 1,
+    "text": "Human gate"
+   },
+   "bypass": {
+    "from": 0,
+    "to": 2,
+    "label": "Bypass: no review"
+   },
+   "tag": "Source: Old Street Mutual brief"
+  }
+ ],
+ "diagram#chain": [
+  12,
+  {
+   "title": "Four stages of the pipeline",
+   "items": [
+    "Ingest",
+    "Script",
+    "Voice",
+    "Storyboard",
+    "Visuals",
+    "Assembly"
+   ],
+   "tag": "Analysis"
+  }
+ ],
+ "diagram#structure": [
+  14,
+  {
+   "diagram": {
+    "title": "Where the boundary sits",
+    "zones": [
+     {
+      "id": "z1",
+      "label": "Risk zone",
+      "note": ""
+     },
+     {
+      "id": "z2",
+      "label": "Uncertainty zone",
+      "note": ""
+     }
+    ],
+    "boxes": [
+     {
+      "id": "b1",
+      "zone": "z1",
+      "label": "Pricing",
+      "tagline": "Automated",
+      "icon": "ai"
+     },
+     {
+      "id": "b2",
+      "zone": "z1",
+      "label": "Model",
+      "tagline": "Measured",
+      "icon": "chart"
+     },
+     {
+      "id": "b3",
+      "zone": "z2",
+      "label": "Judgement",
+      "tagline": "Human-owned",
+      "icon": "person"
+     },
+     {
+      "id": "b4",
+      "zone": "z2",
+      "label": "Regulator",
+      "tagline": "Enforces",
+      "icon": "regulator"
+     }
+    ],
+    "arrows": [],
+    "boundary": {
+     "between": [
+      "z1",
+      "z2"
+     ],
+     "gate": "Human gate"
+    }
+   },
+   "stages": [
+    {
+     "at": 0.5,
+     "show": [
+      "z1",
+      "b1",
+      "b2"
+     ]
+    },
+    {
+     "at": 5,
+     "show": [
+      "boundary",
+      "z2"
+     ]
+    },
+    {
+     "at": 8,
+     "show": [
+      "b3",
+      "b4"
+     ]
+    }
+   ],
+   "tag": "Analysis"
   }
  ]
 }

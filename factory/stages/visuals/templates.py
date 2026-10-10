@@ -706,17 +706,29 @@ TEMPLATES = {
 }
 
 
+def _parts_row(base):
+    """concept_diagram drew an idea and its parts with no arrows between them: the same renderer, without links."""
+    class PartsRow(base):
+        def source(self):
+            self.d["links"] = False
+            return super().source()
+    return PartsRow
+
+
 def _families():
     """The Rev 7 families replace the older templates of the same job. The old names stay as aliases, so storyboards
     already on disk (ep01, ep02) draw in the new look when Visuals is run again."""
     from families import FAMILY_TEMPLATES as F
     from data_families import DATA_TEMPLATES as D
+    from diagrams import Diagram
     TEMPLATES.update(F)
     TEMPLATES.update(D)
     TEMPLATES.update({"big_number": F["number"], "event_card": F["event"], "timeline": F["event"],
                       "thesis_card": F["statement"], "kinetic_text": F["statement"], "text_card": F["statement"],
                       "quote_card": F["evidence"], "photo_frame": F["slot"], "brand_intro_outro": F["intro_card"],
-                      "bar_chart": D["chart"], "cost_accumulator": D["chart"], "role_triptych": D["comparison"]})
+                      "bar_chart": D["chart"], "cost_accumulator": D["chart"], "role_triptych": D["comparison"],
+                      "diagram": Diagram, "figure_diagram": Diagram, "process_flow": Diagram, "architecture_evolve": Diagram,
+                      "concept_diagram": _parts_row(Diagram)})
 
 
 _families()

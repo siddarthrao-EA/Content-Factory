@@ -52,7 +52,7 @@ def _track_unit(font, weight):
 
 def wrap(text, px, max_px, font, weight="normal"):
     per_char = _calibrate(font, weight)[1] * px
-    return textwrap.wrap(" ".join(str(text).split()), width=max(8, int(max_px / per_char))) or [""]
+    return textwrap.wrap(" ".join(str(text).split()), width=max(8, int(max_px / per_char)), break_long_words=False) or [""]
 
 
 class Theme:

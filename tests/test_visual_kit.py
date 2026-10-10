@@ -42,3 +42,10 @@ ns = {"math": math}
 exec(data[data.index("def nice_ticks"):data.index("def fmt_tick")], ns)
 assert ns["nice_ticks"](15) == (5, 15) and ns["nice_ticks"](17.3)[1] == 20 and ns["nice_ticks"](95)[1] == 100, ns["nice_ticks"](15)
 print("visual data families: registered")
+
+# WP 4: one diagram renderer for Process and Structure; the old diagram names point to it
+dg = (ICONS.parent / "diagrams.py").read_text()
+assert "class Diagram" in dg and "def from_items" in dg and "def from_figure" in dg
+for old in ("figure_diagram", "process_flow", "architecture_evolve", "concept_diagram"):
+    assert f'"{old}":' in tpl, old
+print("visual diagram: registered")
