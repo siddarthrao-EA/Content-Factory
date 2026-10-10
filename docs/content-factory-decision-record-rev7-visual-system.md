@@ -68,3 +68,23 @@ D8 says light for the video. The reference puts nearly all data frames on a red 
 ## 7. Reference analysis: C4 system-context animation (one 40 s clip, Siddarth's own, 2026-10-10)
 
 A dark 1920x1080 clip building a C4 level 1 system context diagram: title with one highlighted word, coloured actor circles, a system boundary box, external systems as boxes, arrows drawn on with labels, and a fade out and in at the end. **Useful:** the build order, one idea per step (actors, then the system, then the external systems, then the connections), which matches how a narrator explains a system. **Not to follow:** labels far too small to read at video size, thin low-contrast lines, a dark base, and no emphasis on the element being discussed. Siddarth prefers the PolyMatter approach.
+
+## 8. Motion language v0, measured from five dense strips (10 frames a second, 2026-10-10)
+
+Measured from screen recordings of YouTube playback, so timings are about 0.1 s accurate. Principles only.
+
+| Move | What was measured |
+|---|---|
+| Colour wash over footage | The footage is tinted red over about 1.5 s with the picture still visible, then fades to the flat field in about 0.4 s while the chart's first point appears. |
+| Page or image into chart | Tint about 0.7 s, then a crossfade about 0.7 s; the axes fade in during the crossfade. |
+| Chart entrance | Axes and labels fade in about 0.7 s. The title slides down from the top edge and settles in about 0.3 s. |
+| Line draw-on | 2 to 3 s at an almost constant speed. |
+| Highlight sweep with camera drift | Constant and slow: the visible window moves about 7% of the chart width a second; the highlighted segment travels with it. |
+| Document layered over a chart | Held about 1.4 s, then builds over about 1.6 s with a slow start and a faster end, ending in a light flash. |
+| Pictogram reflow | Other icons dim about 0.4 s; the counter text fades in about 0.6 s; icons move about 1 s with blur and settle; the counter changes by a 0.3 s crossfade. |
+
+Pace: entrances about 0.3 s, fades about 0.6 s, draws and washes 1.5 to 3 s, nothing faster than 0.2 s. Easing: constant speed for data (draw-on, drift), ease-out for entrances, ease-in for builds toward a cut. The first chart appears in a slight perspective tilt and flattens later (2.5D, optional for us).
+
+## 9. Type scale and grid, first proposal (not decided)
+
+See `docs/design/type-grid-board-v0.png`. Tokens at 1080p: caption 28, label 36, title 48 (caps, +8% tracking), statement 64, stat 96, hero 144. Serif (IBM Plex Serif SemiBold) for numbers and statements, Inter for titles and labels, IBM Plex Mono for the measure line. Never below 28 px; at most three sizes in a frame. Grid: 12 columns of 118 px, 24 px gutter, margins 120 px left and right, 72 px top and bottom, spacing in multiples of 8. Zones: title 72 to 200, content 232 to 912, footer 960 to 1008 (source and provenance tag).
