@@ -3,18 +3,18 @@ Plan the visuals for section $n, "$name".
 Group the section's sentences into beats. A beat is one or more consecutive sentences that share one visual.
 - Use every sentence listed below exactly once, in order. Sentences that are next to each other in the list but not in the script (see the note on figures) must not share a beat.
 - A beat must last at least $min_s seconds; join short sentences together.
-- A template with items can stay on screen for about $per_item seconds per item, so a long beat needs enough items. A template without items can stay only as long as its limit in the menu; if the sentences run longer, choose a template with items or split into more beats.
-- Do not use the same template more than $max_row times in a row, and do not lean on one template for the whole section.
-- Prefer evidence the viewer can check (a number, a dated event, a diagram, a quotation) over text on a card.
-- The hint beside each sentence is the scriptwriter's wish: a kind of visual and what it shows. Follow its meaning where a template fits. Where it asks for something the menu cannot make, plan from what the sentence itself says and pick the template that shows that. Use "template_needed" only when nothing in the menu can show the sentence at all, and say in text what should be shown.
-- A number may go on screen only if the narrator says it in that beat or it is in the facts below.
-- A chart, a ledger or a timeline needs a number or a date from the facts in every item, and all bars of one chart must measure the same thing in the same unit.
-- quote_card and document_highlight show only the quotations listed below, copied word for word.
+- Each beat takes one visual family from the menu. A family with items can stay on screen for about $per_item seconds per item, so a long beat needs enough items. A family without items can stay only as long as its limit in the menu; if the sentences run longer, choose a family with items or split into more beats.
+- Do not use the same family more than $max_row times in a row, and do not lean on one family for the whole section.
+- Prefer evidence the viewer can check (a number, a dated event, a chart, a diagram, a quotation) over words on a card.
+- The hint beside each sentence is the scriptwriter's wish: a kind of visual and what it shows. Follow its meaning. Every sentence can be shown by some family: use statement for a claim, slot for a person or place, and plan from what the sentence itself says.
+- A number may go on screen only if the narrator says it in that beat or it is in the facts below. A change needs a baseline and a period ("on 2024").
+- A chart needs a number from the facts in every item, all in one unit. An event sequence needs a date from the facts in every item.
+- evidence shows only the quotations listed below, copied word for word.
 
 For each beat:
 - sentences: the sentence ids, in order.
-- template: one name from the menu.
-- title, text, items: the content, as the menu asks for that template. Leave unused parts empty ("" or []).
+- template: the name of one family from the menu.
+- title, text, items: the content, in the format the menu gives for that family. Leave unused parts empty ("" or []).
 
 Also give music_mood: one short phrase for the feel of this section.
 

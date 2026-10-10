@@ -129,7 +129,7 @@ def theme(job, ctx, log):
             # Whole frames, counted from the beat's place on the timeline, so clips never drift against the narration.
             seconds = (round(b["end"] * fps) - round(b["start"] * fps)) / fps
             data = {"title": b.get("title", ""), "text": b.get("text", ""), "items": b.get("items", []),
-                    "tag": b.get("provenance_tag") or "", "wanted": b.get("wanted", "")}
+                    "tag": b.get("provenance_tag") or "", "wanted": b.get("wanted", ""), **(b.get("extra") or {})}
             if b.get("figure"):           # one of the article's figures: the diagram, and the image for the framed fallback
                 data.update(figure=b["figure"], caption=b.get("caption", ""),
                             image=str(episode(ctx) / "source" / "images" / b["image"]))
@@ -175,14 +175,17 @@ def render(job, ctx, log, beat):
         result, error = run_worker(frame, folder / f"job-{beat}.json", log)
         used = "figure_frame"
     if result is None:
-        # A beat that cannot be drawn becomes a labelled placeholder (never a hole, never improvised).
+        # A beat that cannot be drawn is shown as Statement, in its own words; only a beat with no words at all
+        # becomes a labelled placeholder (never a hole, never improvised).
         note = f"{spec['template']} could not be rendered ({error})"
-        log.warning("%s: %s; rendering a placeholder instead", beat, note)
-        fallback = {**core, "template": "placeholder_card", "out": str(out), "master": str(master),
-                    "data": {"text": f"This beat could not be rendered as {spec['template']}.", "title": spec["data"].get("title", ""),
+        words = spec["data"].get("text") or spec["data"].get("title") or ""
+        used = "statement" if words else "placeholder_card"
+        log.warning("%s: %s; rendering %s instead", beat, note, "a Statement" if words else "a placeholder")
+        fallback = {**core, "template": used, "out": str(out), "master": str(master),
+                    "data": {"text": words, "title": "", "wanted": spec["template"], "tag": spec["data"].get("tag", "")} if words else
+                            {"text": f"This beat could not be rendered as {spec['template']}.", "title": spec["data"].get("title", ""),
                              "wanted": spec["template"], "tag": spec["data"].get("tag", "")}}
         result, error2 = run_worker(fallback, folder / f"job-{beat}.json", log)
-        used = "placeholder_card"
         if result is None:
             raise StopRun(f"{beat} could not be rendered, and neither could its placeholder ({error2}). "
                           "The visuals environment needs a look; details in the run log.")
@@ -241,8 +244,8 @@ def report(job, ctx, log):
     held = counts.get("placeholder_card", 0)
     if held:
         flags.append(f"{held} clips are placeholder cards (from the storyboard, or beats that could not be drawn).")
-    if any(c["template"] == "photo_frame" for c in clips):
-        flags.append("Photo frames show an empty frame until a licensed image is recorded in assets.csv (licence gate).")
+    if any(c["template"] in ("slot", "photo_frame") for c in clips):
+        flags.append("Slots show an empty frame, \"image slot: add in Resolve\", until a licensed image is recorded in assets.csv (licence gate).")
     if any(c["template"] == "document_highlight" for c in clips):
         flags.append("Document highlights are drawn pages that show the article's own quotations, not captures of the real documents.")
     for c in clips:

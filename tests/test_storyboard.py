@@ -22,32 +22,43 @@ chk = lambda b: steps.check_beat(b, menu, times, L(b["sentences"]), said(b["sent
 
 # ---- the menu
 pick = steps.pickable(menu)
-assert "event_card" in pick and "photo_frame" not in pick and "figure_diagram" not in pick
-assert all(t["tool"] == "manim" for t in menu["templates"].values())
-hasnt(steps.menu_text(menu), "photo_frame"); has(steps.menu_text(menu), "event_card", "do not use it for a plain list")
+eq(set(pick), {"statement", "number", "event", "comparison", "chart", "process", "structure", "ranking", "evidence", "slot"})   # the ten families
+assert "figure_diagram" not in pick and all(t["tool"] == "manim" for t in menu["templates"].values())
+hasnt(steps.menu_text(menu), "template_needed", "photo_frame", "event_card"); has(steps.menu_text(menu), "VISUAL FAMILIES", "- evidence:", "Do not use it for a plain list")
 
 # ---- the pilot's failed beats, checked again
-eq(chk(B(["S01-01"], "event_card", "MIT Project NANDA examines more than 300 AI initiatives", "2025")), [])            # SB-01
-has(chk(B(["S01-01"], "timeline", "Project NANDA", items=["2025: MIT examines 300+ initiatives"]))[0], "use event_card")
+eq(chk(B(["S01-01"], "event", "MIT Project NANDA examines more than 300 AI initiatives", "2025")), [])                  # SB-01
+has(chk(B(["S01-01"], "event", "Project NANDA", items=["2025: MIT examines 300+ initiatives"]))[0], "for one event give the date in text")
 q = ["1. Does the system reason under genuine uncertainty?", "2. Does the system act, or does a human?", "3. Is the boundary at the risk and uncertainty line?"]
-eq(chk(B(["S09-02", "S09-03"], "process_flow", "Three questions", items=q)), [])                                           # SB-02
-eq(chk(B(["S03-03", "S03-04"], "concept_diagram", "Kant's two conditions", items=["Component 1: self-legislation", "Component 2: committed action"])), [])
-eq(chk(B(["S10-01"], "big_number", "enterprise generative AI initiatives examined", "300")), [])                          # SB-03: said aloud
-eq(chk(B(["S07-04"], "kinetic_text", text="A forecast 3 to 6 months forward")), [])                                       # "three to six" is said
-has(chk(B(["S04-08"], "big_number", "model confidence", "98%"))[0], 'shows "98"')                                         # still caught
-long = B(["S01-07", "S01-08"], "bar_chart", "Enterprise AI outcomes", items=["RAND, projects failing: 80%", "Gartner, use cases failing: 72%"])
+eq(chk(B(["S09-02", "S09-03"], "process", "Three questions", items=q)), [])                                           # SB-02
+eq(chk(B(["S03-03", "S03-04"], "structure", "Kant's two conditions", items=["Epistemic: Component 1: self-legislation", "Executive: Component 2: committed action"])), [])
+eq(chk(B(["S10-01"], "number", "enterprise generative AI initiatives examined", "300")), [])                          # SB-03: said aloud
+eq(chk(B(["S07-04"], "statement", text="A forecast 3 to 6 months forward")), [])                                       # "three to six" is said
+has(chk(B(["S04-08"], "number", "model confidence", "98%"))[0], 'shows "98"')                                         # still caught
+long = B(["S01-07", "S01-08"], "chart", "Enterprise AI outcomes", items=["RAND, projects failing: 80%", "Gartner, use cases failing: 72%"])
 p = chk(long); assert any(x.startswith("hold:") for x in p) and steps.retry_worthy([x for x in p if x.startswith("hold:")]) == []   # SB-04: 19 s on a 12 s chart is a flag
-eq(chk(B(["S04-15"], "process_flow", "The gate", items=["A score arrives", "A human reviews"])), [])                        # 14 s on 12 s: within 25%, nothing at all
-has("\n".join(chk(B(["S02-09"], "cost_accumulator", "The Economic Gap", items=["Label", "Reality", "The Gap"]))), "needs a number after the colon")   # SB-08 (pilot B016)
-has("\n".join(chk(B(["S01-07", "S01-08"], "bar_chart", "Outcomes", items=["RAND failure: 80%", "Gartner budget: $28"]))), "same unit")
-has("\n".join(chk(B(["S08-08"], "role_triptych", items=["Headcount: cut", "CEO: spoke", "Issue: forecasting"]))), "only for the Architect")          # VZ-05 (pilot B060)
-eq(chk(B(["S10-03", "S10-04", "S10-05"], "role_triptych", items=["Architect: where agency ends", "Engineer: the mechanism", "Principal: the price"])), [])
+eq(chk(B(["S04-15"], "process", "The gate", items=["A score arrives", "A human reviews"])), [])                        # 14 s on 12 s: within 25%, nothing at all
+has("\n".join(chk(B(["S02-09"], "chart", "The Economic Gap", items=["Label: x", "Reality: y"]))), "drop: ", "at least two items with a real number")   # SB-08 (pilot B016)
+has("\n".join(chk(B(["S01-07", "S01-08"], "chart", "Outcomes", items=["RAND failure: 80%", "Gartner budget: $28"]))), "same unit")
+eq(chk(B(["S10-03", "S10-04", "S10-05"], "comparison", items=["Architect | where agency ends", "Engineer | the mechanism", "Principal | the price"])), [])
+has("\n".join(chk(B(["S10-03"], "comparison", items=["Architect | where agency ends"]))), "needs 2 to 3 items")
+# the families' own rules (Rev 7 section 12): a drop is never a retry; a shape problem is
+dropped = chk(B(["S04-08"], "number", "model confidence", "98%"))
+assert any(x.startswith("drop:") for x in dropped) and steps.retry_worthy(dropped) == [x for x in dropped if not x.startswith("drop:")]
+has("\n".join(chk(B(["S10-01"], "number", "initiatives examined", "+300"))), "a change needs a baseline and a period")        # the Economist rule
+eq(chk(B(["S01-01"], "number", "initiatives examined", "+300", ["on 2025"])), [])
+eq(chk(B(["S01-01"], "number", "initiatives examined", "300", ["300: 2025"])), [])
+has("\n".join(chk(B(["S09-02"], "structure", "Boundary", items=["Risk zone", "Uncertainty zone: a human"]))), "Zone name: part, part, part")
+has("\n".join(chk(B(["S09-02"], "ranking", "Levels", items=["One | a", "Two | b"]))), "needs 3 to 6 items")
+has("\n".join(chk(B(["S09-02"], "event", "A sequence", items=["2020: a", "no date here"]))), "date before the colon")
+eq(chk(B(["S09-02"], "slot", "Frank Knight")), [])                                                                          # a slot is always valid
+has("\n".join(chk(B(["S09-02"], "template_needed", "x"))), "not one of the visual families")
 # SB-05: only the article's quotations, word for word
 barton = "the unpredictability in forecasting home prices far exceeds what we anticipated"
 assert any(barton in steps.norm(x) for x in steps.quotations(L(["S07-10"])))
-eq(chk(B(["S07-10"], "quote_card", "Rich Barton, Zillow", "The unpredictability in forecasting home prices far exceeds what we anticipated.")), [])
-has("\n".join(chk(B(["S07-10"], "quote_card", "Rich Barton, Zillow", "Forecasting home prices was far less predictable than Zillow expected."))), "copied word for word")
-has("\n".join(chk(B(["S03-02"], "document_highlight", "Kant, Groundwork", "Autonomy is stricter than modern marketing implies."))), "copied word for word")     # pilot B022
+eq(chk(B(["S07-10"], "evidence", "Rich Barton, Zillow", "The unpredictability in forecasting home prices far exceeds what we anticipated.")), [])
+has("\n".join(chk(B(["S07-10"], "evidence", "Rich Barton, Zillow", "Forecasting home prices was far less predictable than Zillow expected."))), "copied word for word")
+has("\n".join(chk(B(["S03-02"], "evidence", "Kant, Groundwork", "Autonomy is stricter than modern marketing implies."))), "copied word for word")     # pilot B022
 
 # ---- figures: Python places them (choice A: the figure's own section or the next, by its labels)
 steps.menu(job, ctx, log)
@@ -102,26 +113,26 @@ has("\n".join(fig.check_diagram(_d, _im, [], "Mill wrote.")), '"1853"')
 # ---- section 4, planned around Figure 3; the stand-in repeats pilot mistakes first
 rest = [r["id"] for r in voice["sentences"] if r["section"] == 4 and r["id"] not in s3]
 def plan4(text):
-    beats = [B(rest[0:1], "event_card", "Frank Knight publishes Risk, Uncertainty, and Profit", "1921")]
-    beats += [B(rest[i:i + 2], "concept_diagram", "Risk and what follows", items=["Measurable", "Insurable", "Priceable"]) if i % 4 == 1
-              else B(rest[i:i + 2], "kinetic_text", text="Measurable — so priceable") for i in range(1, len(rest), 2)]
+    beats = [B(rest[0:1], "event", "Frank Knight publishes Risk, Uncertainty, and Profit", "1921")]
+    beats += [B(rest[i:i + 2], "structure", "Risk and what follows", items=["Risk: measurable, insurable", "Uncertainty: judgement, a human"]) if i % 4 == 1
+              else B(rest[i:i + 2], "statement", text="Measurable — so priceable") for i in range(1, len(rest), 2)]
     return {"music_mood": "measured", "beats": beats}
 def plan4_bad(text):
     a = plan4(text)
-    a["beats"][0] = B(rest[0:1], "timeline", "Knight", items=["1921: Knight publishes"])
+    a["beats"][0] = B(rest[0:1], "event", "Knight", items=["1921: Knight publishes"])
     a["beats"][1]["items"] = ["Measurable", "Insurable", "the color of risk"]
     a["beats"][1]["title"] = "Analyzed risk (F037)"
     return a
 model.answers += [plan4_bad, plan4]
 steps.beats(job, ctx, log, 4)
 ask = model.asked[-1]
-has(ask.split("Your previous answer")[1], "use event_card"); hasnt(ask.split("Your previous answer")[1], "color", "British")     # spelling is Python's job
+has(ask.split("Your previous answer")[1], "for one event give the date in text"); hasnt(ask.split("Your previous answer")[1], "color", "British")     # spelling is Python's job
 has(ask, "Figure 3 of the article is already placed as a diagram over " + s3[0], "[hint:", "Quotations this section may show")
 hasnt(ask.split("Sentences (id")[1].split("Facts and analysis")[0], s3[0] + " (")
 sec = ctx["sb_beats"]["4"]
 eq(sec["problems"], []); eq([s for b in sec["beats"] for s in b["sentences"]], [r["id"] for r in voice["sentences"] if r["section"] == 4])
 eq(sec["beats"][-1]["template"], "figure_diagram")
-eq({b["text"] for b in sec["beats"] if b["template"] == "kinetic_text"}, {"Measurable, so priceable"})          # a dash is replaced by Python, never a retry
+eq({b["text"] for b in sec["beats"] if b["template"] == "statement"}, {"Measurable, so priceable"})          # a dash is replaced by Python, never a retry
 
 # ---- every other section: one beat per sentence pair; section 6 ends on Figure 5's fallback
 for n in ctx["sb_sections"]:
@@ -137,21 +148,46 @@ for n in ctx["sb_sections"]:
         cur.append(s)
     if cur: groups.append(cur)
     if groups:
-        model.answers.append({"music_mood": "", "beats": [B(g, "kinetic_text", text="A line that lands") if i % 2 else
-                                                          B(g, "thesis_card", text="A line that lands on a dark band") for i, g in enumerate(groups)]})
+        model.answers.append({"music_mood": "", "beats": [B(g, "statement", text="A line that lands") if i % 2 else
+                                                          B(g, "slot", title="A named person") for i, g in enumerate(groups)]})
     steps.beats(job, ctx, log, n)
-# a beat the planner could not give a template becomes a text card of its own narration, never a "template needed" card
+# a beat that fails a check the model cannot fix drops to Statement, in its own narration, and is flagged; never a placeholder
 nb = ctx["sb_beats"]["1"]["beats"][0]
-nb["template"], nb["text"], nb["title"], nb["items"] = "template_needed", "A montage of logos", "", []
+nb["template"], nb["text"], nb["title"], nb["items"] = "chart", "", "Outcomes", ["Label: x", "Reality: y"]
+nb["problems"] = ["drop: beat: a chart needs at least two items with a real number after the colon"]
 nb_ids = list(nb["sentences"])
+# a slot whose check somehow fails stays a slot (always valid); a failed number drops
+sl = ctx["sb_beats"]["2"]["beats"][0]
+sl["template"], sl["title"], sl["text"], sl["items"], sl["problems"] = "slot", "Frank Knight, 1885 to 1972", "", [], ['drop: beat: shows "1885", which is neither said nor in the facts']
+nm = ctx["sb_beats"]["2"]["beats"][1]
+nm["template"], nm["title"], nm["text"], nm["items"], nm["problems"] = "number", "model confidence", "98%", [], ['drop: beat: shows "98", which is neither said nor in the facts']
+nm_ids = list(nm["sentences"])
 steps.checks(job, ctx, log)
 tl = ctx["sb_timeline"]
 _by = {x["id"]: x for x in ld("script.json")["sentences"]}
 tc = next(b for b in tl if b.get("sentences") == nb_ids)
-eq(tc["template"], "text_card"); eq(tc["wanted"], "template_needed")
-eq(tc["text"], steps.narration_lines(nb_ids, _by)[0]); hasnt(tc["text"], "montage")
-assert len(tc["items"]) == len(nb_ids[:3]) - 1 and all(x in " ".join(_by[i]["text"] for i in nb_ids) for x in tc["items"][:1])
-has("\n".join(ctx["sb_flags"]), "template needed: A montage of logos")                                        # still told what was wanted
+eq((tc["template"], tc["family"], tc["fell_back"], tc["wanted"]), ("statement", "statement", True, "chart"))
+eq(tc["text"], steps.narration_lines(nb_ids, _by)[0]); hasnt(tc["text"], "Outcomes"); eq(tc["items"], [])
+tn = next(b for b in tl if b.get("sentences") == nm_ids)
+eq((tn["template"], tn["fell_back"]), ("statement", True))
+ts = next(b for b in tl if b.get("sentences") == list(sl["sentences"]))
+eq((ts["template"], ts["family"], ts["fell_back"], ts["title"]), ("slot", "slot", False, "Frank Knight"))      # kept, without the unverified dates
+has("\n".join(ctx["sb_flags"]), "fell back to Statement", "a chart needs at least two items")
+assert not any(b["template"] in ("placeholder_card", "text_card", "template_needed") for b in tl)
+# the variants Python picks from the shape of the beat
+t, ti, tx, it, ex = steps.compose("number", "Willing to trust AI", "1 in 10", ["of drivers"])
+eq((t, ex["pictogram"]), ("number", {"count": 1, "of": 10, "icon": "person"}))
+assert "pictogram" not in steps.compose("number", "Incidents", "+55%", ["on 2024"])[4]
+t, ti, tx, it, ex = steps.compose("process", "Clause to score", "gate after 2: Human gate; bypass 1 to 3: No review", ["1. Clause | contract text", "Model | scores risk", "Risk score"])
+eq((t, tx, it[0]), ("diagram", "", "Clause | contract text")); eq(ex["gate"], {"after": 1, "text": "Human gate"}); eq(ex["bypass"], {"from": 0, "to": 2, "label": "No review"})
+eq(ex["icons"], ["contract", "model", None])
+t, ti, tx, it, ex = steps.compose("structure", "Boundary", "gate: Human gate", ["Risk zone: pricing, model", "Uncertainty zone: judgement, regulator"])
+d = ex["diagram"]; eq((t, it), ("diagram", [])); eq([z["label"] for z in d["zones"]], ["Risk zone", "Uncertainty zone"]); eq(d["boundary"], {"between": ["z1", "z2"], "gate": "Human gate"})
+eq([b["icon"] for b in d["boxes"]], [None, "model", None, "regulator"])
+t, ti, tx, it, ex = steps.compose("ranking", "Controls", "most effective | least effective", ["Eliminate | a", "Substitute | b", "Redress | c"])
+eq((ex["top_label"], ex["bottom_label"], ex["active"]), ("most effective", "least effective", 2))
+eq(steps.compose("comparison", "", "", ["Manual | a", "Automated | b"])[4]["active"], 1)
+eq(steps.compose("event", "x", "2018", [])[4], {})
 eq(steps.narration_lines(["a", "b", "c", "d"], {k: {"text": f"Line {k}."} for k in "abcd"}), ["Line a.", "Line b.", "Line c."])
 eq(steps.narration_lines(["a"], {"a": {"text": "The end. [NEXT EPISODE]"}}), ["The end."])
 eq(steps.narration_lines(["a"], {"a": {"text": "word " * 80}})[0].endswith("..."), True)

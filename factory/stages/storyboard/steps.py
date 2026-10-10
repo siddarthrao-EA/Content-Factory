@@ -10,7 +10,7 @@ from pathlib import Path
 from ... import config, ollama
 from ...gitsave import save as git_save
 from ...runner.core import StopRun
-from ...textfix import british, british_problems, fix_strings, source_dashes, tidy_all
+from ...textfix import british, british_problems, fix_strings, given_dates, source_dashes, tidy_all
 from ..ingest.common import norm
 from ..intake.common import channel_repo, read_yaml, write_yaml
 from ..script.common import DASHES, ROLES, fact_numbers, numbers_in
@@ -18,7 +18,10 @@ from ..voice.spoken import spoken as to_spoken
 from . import figures as fig
 
 PROMPTS = Path(__file__).parent / "prompts"
-NEEDED = "template_needed"
+RENDERER = {"statement": "statement", "number": "number", "event": "event", "comparison": "comparison", "chart": "chart",
+            "process": "diagram", "structure": "diagram", "ranking": "ranking", "evidence": "evidence", "slot": "slot"}
+COUNTABLE = {"person", "team", "users", "vehicle", "truck", "aircraft", "building", "factory", "hospital", "school", "bank", "document", "phone", "email"}
+CONCEPTS = json.loads((Path(__file__).parent.parent / "visuals" / "icons" / "concepts.json").read_text())
 TEXT_CARD_LINES, TEXT_CARD_CHARS = 3, 190
 
 
@@ -78,7 +81,7 @@ def pickable(menu) -> dict:
 
 
 def menu_text(menu) -> str:
-    out = ["TEMPLATE MENU (the only templates that exist):", ""]
+    out = ["VISUAL FAMILIES (the only ones that exist; the template field of a beat names one of them):", ""]
     for name, t in pickable(menu).items():
         parts = []
         for k in ("title", "text"):
@@ -90,7 +93,7 @@ def menu_text(menu) -> str:
         else:
             parts.append(f"no items; stays on screen up to {t['max_s']} seconds")
         out.append(f"- {name}: {t['use']} ({'; '.join(parts)})")
-    out += [f"- {NEEDED}: only when nothing above fits; text says what should be shown.", "", "TASK:", ""]
+    out += ["", "TASK:", ""]
     return "\n".join(out)
 
 
@@ -174,7 +177,7 @@ def _schema(menu):
         "music_mood": s,
         "beats": {"type": "array", "items": {"type": "object", "required": ["sentences", "template", "title", "text", "items"],
                   "properties": {"sentences": {"type": "array", "items": s},
-                                 "template": {"type": "string", "enum": list(pickable(menu)) + [NEEDED]},
+                                 "template": {"type": "string", "enum": list(pickable(menu))},
                                  "title": s, "text": s, "items": {"type": "array", "items": s}}}}}}
 
 
@@ -238,21 +241,24 @@ def _unit(value):
     return "number"
 
 
+CHANGE = re.compile(r"^\s*[+\-\u2212\u2013]\s*\d")
+
+
 def check_beat(b, menu, times, linked, said=""):
     """Problems for one beat. `linked` = facts and analysis of its sentences; `said` = the sentences themselves.
 
-    Three kinds, told apart by their first word:
+    Four kinds, told apart by their first word:
       "timing:"  under the minimum length: worth a retry, and the visual is kept.
-      "hold:"    more than hold_over past the template's hold time: a flag only, never a retry (SB-04).
-      anything else is a content problem: a retry, then a placeholder."""
+      "hold:"    more than hold_over past the family's hold time: a flag only, never a retry (SB-04).
+      "drop:"    something the model cannot fix (a number that is not in the facts, a quotation that is not word for
+                 word, a chart without two real values): never a retry. Python drops the beat to Statement and flags it.
+      anything else is a shape problem the model can fix (a length, a count): a retry, then the drop."""
     out, label = [], f"beat {b['sentences'][0]}" if b["sentences"] else "a beat"
     dur = sum(times[s][2] for s in b["sentences"] if s in times)
     if dur < menu["min_beat_s"]:
         out.append(f"timing: {label} lasts {dur:.1f} s; the minimum is {menu['min_beat_s']} s, so join it with a neighbour")
-    if b["template"] == NEEDED:
-        if not b["text"].strip():
-            out.append(f"{label}: template_needed must say in text what should be shown")
-        return out
+    if b["template"] not in pickable(menu):
+        return out + [f"{label}: {b['template']} is not one of the visual families"]
     t = pickable(menu)[b["template"]]
     name = b["template"]
     for k in ("title", "text"):
@@ -268,9 +274,8 @@ def check_beat(b, menu, times, linked, said=""):
     items = [x for x in b["items"] if x.strip()]
     n = len(items)
     if not lo <= n <= hi:
-        hint = "; for one dated event use event_card" if name == "timeline" and n == 1 else ""
-        out.append(f"{label}: {name} needs {lo}" + (f" to {hi}" if hi != lo else "") + f" items, not {n}{hint}")
-    hold = n * menu["per_item_s"] if hi else t["max_s"]
+        out.append(f"{label}: {name} needs {lo}" + (f" to {hi}" if hi != lo else "") + f" items, not {n}")
+    hold = max(t.get("max_s") or 0, n * menu["per_item_s"])
     if n >= lo and dur > hold * (1 + menu.get("hold_over", 0.25)):
         out.append(f"hold: {label} lasts {dur:.0f} s; {name} holds about {hold} s here")
     # SB-03: a number is fine on screen if the narrator says it in this beat, or it is in the beat's facts.
@@ -278,37 +283,104 @@ def check_beat(b, menu, times, linked, said=""):
     known |= word_numbers(said + " " + " ".join(x.get("statement", "") + " " + x.get("quote", "") for x in linked))
     for num, raw in shown_numbers(b):
         if round(num, 6) not in known:
-            out.append(f'{label} shows "{raw}", which is neither said in its sentences nor in their facts')
-    # SB-05: these two show only words the article quotes.
-    if name in ("quote_card", "document_highlight"):
+            out.append(f'drop: {label} shows "{raw}", which is neither said in its sentences nor in their facts')
+    # SB-05: Evidence shows only words the article quotes.
+    if name == "evidence":
         want = norm(b["text"]).strip(' ."\'')
         if not any(want and want in norm(q) for q in quotations(linked)):
-            out.append(f"{label}: {name} may only show a quotation listed for the section, copied word for word; "
-                       "use another template for this beat")
-    # SB-08: every bar, amount or dated item carries a number; bars share one unit.
-    if name in ("bar_chart", "cost_accumulator", "timeline") and lo <= n <= hi:
-        side = (lambda x: x.partition(":")[0]) if name == "timeline" else (lambda x: x.partition(":")[2])
-        bare = [x for x in items if not numbers_in(side(x))]
-        if bare:
-            what = "a date before the colon" if name == "timeline" else "a number after the colon"
-            out.append(f'{label}: every {name} item needs {what}, taken from the facts ("{bare[0][:40]}" has none)')
-        elif name == "bar_chart" and len({_unit(side(x)) for x in items}) > 1:
-            out.append(f"{label}: the bars of one chart must all measure the same thing in the same unit")
-    # VZ-05: the triptych is for the three roles only.
-    if name == "role_triptych" and n == 3:
-        heads = [x.partition(":")[0] for x in items]
-        if not all(sum(r.split()[-1].lower() in h.lower() for h in heads) == 1 for r in ROLES):
-            out.append(f"{label}: role_triptych is only for the Architect, the Engineer and the Principal, one item each; "
-                       "use concept_diagram for other three-part content")
+            out.append(f"drop: {label}: evidence may only show a quotation listed for the section, copied word for word")
+    # SB-08: a chart's values carry a number and share one unit; an event sequence's items carry a date.
+    if name == "chart" and lo <= n <= hi:
+        vals = [x.rpartition(":")[2] for x in items]
+        if sum(1 for v in vals if numbers_in(v)) < 2:
+            out.append(f"drop: {label}: a chart needs at least two items with a real number after the colon")
+        elif len({_unit(v) for v in vals if numbers_in(v)}) > 1:
+            out.append(f"drop: {label}: the values of one chart must all measure the same thing in the same unit")
+    if name == "event" and n:
+        if b["text"].strip():
+            out.append(f"{label}: an event with a date in text has no items; leave them empty, or leave text empty for a sequence")
+        elif n < 2:
+            out.append(f"{label}: a sequence needs at least two dated items; for one event give the date in text")
+        elif any(not numbers_in(x.partition(":")[0]) for x in items):
+            out.append(f"drop: {label}: every dated item needs a date before the colon, taken from the facts")
+    # The Economist rule: a change needs a baseline and a period.
+    if name == "number" and CHANGE.match(b["text"]) and not any(not pair_of(x) for x in items):
+        out.append(f'drop: {label}: "{b["text"]}" is a change with no baseline; a change needs a baseline and a period')
+    # A structure is zones with parts; a comparison is sides with rows.
+    if name == "structure" and any(":" not in x or not x.partition(":")[2].strip() for x in items):
+        out.append(f'{label}: every structure item is "Zone name: part, part, part"')
     return out + _text_problems(" | ".join([b["title"], b["text"]] + b["items"]))
 
 
+def pair_of(item):
+    """ "233: 2024" -> a pair (a number before the colon); a baseline such as "on 2024" is not."""
+    a, sep, _ = item.partition(":")
+    return bool(sep and any(c.isdigit() for c in a))
+
+
+def icon_for(text):
+    """The icon concept a label points to ("regulator", "model" -> ai, "document"), or None: a plain labelled box then."""
+    for w in re.findall(r"[a-z]+", text.lower()):
+        for cand in (w, w[:-1] if w.endswith("s") else w):
+            if cand in CONCEPTS:
+                return cand
+    return None
+
+
+def compose(family, title, text, items):
+    """Python picks the variant and the details a family needs, from the shape of the beat's own fields.
+    Returns (renderer template, title, text, items, extra data for the renderer). Nothing here is written for the
+    screen: it only arranges what the planner gave."""
+    items = [NUMBERING.sub("", x).strip() for x in items]
+    extra = {}
+    if family == "number":
+        m = re.match(r"^\s*(\w+) in (\w+)\s*$", text, re.I)
+        if m:
+            top = lambda w: float(w) if w.isdigit() else SMALL.get(w.lower())
+            count, total = top(m.group(1)), top(m.group(2))
+            if count is not None and total and 1 <= total <= 20 and count <= total:
+                extra["pictogram"] = {"count": int(count), "of": int(total), "icon": next((i for i in [icon_for(title)] if i in COUNTABLE), "person")}
+    elif family == "process":
+        steps = []
+        for it in items:
+            label, _, tag = it.partition("|")
+            steps.append((label.strip(), tag.strip()))
+        items = [f"{a} | {b}" if b else a for a, b in steps]
+        extra = {"icons": [icon_for(a + " " + b) for a, b in steps], "numbered": True}
+        g = re.search(r"gate after (\d+)\s*:\s*([^;]+)", text, re.I)
+        if g and 1 <= int(g.group(1)) < len(items):
+            extra["gate"] = {"after": int(g.group(1)) - 1, "text": g.group(2).strip()}
+        y = re.search(r"bypass (\d+) to (\d+)\s*:\s*([^;]+)", text, re.I)
+        if y and 1 <= int(y.group(1)) <= len(items) and 1 <= int(y.group(2)) <= len(items) and y.group(1) != y.group(2):
+            extra["bypass"] = {"from": int(y.group(1)) - 1, "to": int(y.group(2)) - 1, "label": y.group(3).strip()}
+        text = ""
+    elif family == "structure":
+        zones, boxes = [], []
+        for i, it in enumerate(items[:3]):
+            name, _, parts = it.partition(":")
+            zones.append({"id": f"z{i + 1}", "label": name.strip(), "note": ""})
+            for j, part in enumerate([x.strip() for x in parts.split(",") if x.strip()][:4]):
+                boxes.append({"id": f"z{i + 1}b{j + 1}", "zone": f"z{i + 1}", "label": part, "icon": icon_for(part)})
+        g = re.search(r"gate:\s*(.+)", text, re.I)
+        extra = {"diagram": {"title": title, "zones": zones, "boxes": boxes, "arrows": [],
+                             "boundary": {"between": ["z1", "z2"] if len(zones) > 1 else [], "gate": g.group(1).strip() if g else ""}}}
+        items, text = [], ""
+    elif family == "comparison":
+        heads = [x.partition("|")[0] for x in items]
+        extra = {"icons": [icon_for(h) for h in heads], "active": len(items) - 1}
+    elif family == "ranking":
+        top, _, bottom = text.partition("|")
+        extra = {"top_label": top.strip(), "bottom_label": bottom.strip(), "active": len(items) - 1}
+        text = ""
+    return RENDERER[family], title, text, items, {k: v for k, v in extra.items() if v not in (None, "", [], {})}
+
+
 def retry_worthy(problems):
-    return [p for p in problems if not p.startswith("hold:")]
+    return [p for p in problems if not p.startswith(("hold:", "drop:"))]
 
 
 def soft(problem):
-    """Timing and hold problems keep the visual; everything else makes a placeholder."""
+    """Timing and hold problems keep the visual; everything else drops the beat to Statement."""
     return problem.startswith(("timing:", "hold:"))
 
 
@@ -364,7 +436,7 @@ def beats(job, ctx, log, n):
     for f in sorted(figs, key=lambda f: all_ids.index(f["sentences"][0])):
         span = f["sentences"][0] + (f" to {f['sentences'][-1]}" if len(f["sentences"]) > 1 else "")
         if f["chart"]:
-            notes.append(f"- Figure {f['figure']} of the article is a chart and belongs with {span}. Use bar_chart there, with values "
+            notes.append(f"- Figure {f['figure']} of the article is a chart and belongs with {span}. Use the chart family there, with values "
                          "from the facts only; if the facts do not hold its numbers, plan those sentences another way.")
         else:
             notes.append(f"- Figure {f['figure']} of the article is already placed as a diagram over {span}. Those sentences are not "
@@ -387,16 +459,20 @@ def beats(job, ctx, log, n):
     quotes = quotations(linked(ids))
     task = prompt("beats", n=n, name=name, min_s=m["min_beat_s"], per_item=m["per_item_s"], max_row=m["max_in_a_row"],
                   sentences="\n".join(lines), facts=fact_lines, figures="\n".join(notes) or "(none in this section)",
-                  quotes="\n".join(f'- "{q}"' for q in quotes) or "(none: do not use quote_card or document_highlight in this section)")
+                  quotes="\n".join(f'- "{q}"' for q in quotes) or "(none: do not use the evidence family in this section)")
 
     def fix(a):
         for b in a["beats"]:
             fix_strings(b, british, skip=("sentences", "template"))
-            if b["template"] != "quote_card":                       # a dash in a label is Python's to replace, never a retry
+            if b["template"] != "evidence":                         # a dash in a label is Python's to replace, never a retry
                 b["title"], b["text"] = source_dashes(b["title"]), source_dashes(b["text"])
                 b["items"] = [source_dashes(x) for x in b["items"]]
             b["sentences"] = [x for s in b["sentences"] for x in re.findall(r"S\d{2}-\d{2}", s)]
             b["items"] = [x for x in b["items"] if x.strip()]
+            if b["template"] == "event":                            # a day or month the facts do not give is Python's to remove
+                support = " ".join(said(b["sentences"]) + " " + x.get("statement", "") + " " + x.get("quote", "") for x in linked(b["sentences"]))
+                b["text"] = given_dates(b["text"], support)
+                b["items"] = [given_dates(x, support) for x in b["items"]]
 
     def check(a):
         out = []
@@ -426,13 +502,13 @@ def beats(job, ctx, log, n):
         answer, problems = {"music_mood": "", "beats": []}, []          # a figure covers the whole section
     flat = [s for b in (answer or {}).get("beats", []) for s in b["sentences"]]
     if answer is None or flat != ids:
-        # No usable plan: placeholder beats for the section, never improvised (Rev 3 rule).
+        # No usable plan: Statement beats of the section's own narration (Python fills them in checks), never improvised.
         answer = {"music_mood": "", "beats": []}
         group = []
         for s in ids + [None]:
             if s is None or (group and all_ids.index(s) != all_ids.index(group[-1]) + 1):
-                answer["beats"].append({"sentences": group, "template": NEEDED, "title": "", "items": [],
-                                        "text": "The planner could not produce a valid plan for this section."})
+                answer["beats"].append({"sentences": group, "template": "statement", "title": "", "items": [],
+                                        "text": ""})
                 group = []
             if s:
                 group.append(s)
@@ -507,8 +583,8 @@ def checks(job, ctx, log):
                 flags.append(f"Beat at {ids[0]} rests on facts with no source ({', '.join(f_ids[:4])}); its tag reads \"Unsourced\" until that is settled.")
             else:
                 tag = "Analysis" if a_ids else None
-            # Content problems make a placeholder; a timing problem keeps the visual and is flagged.
-            failed = any(not soft(p) for p in b.get("problems", [])) or b["template"] == NEEDED
+            # A content problem drops the beat to Statement; a timing problem keeps the visual and is flagged.
+            failed = any(not soft(p) for p in b.get("problems", []))
             extra = {}
             if b.get("figure"):                        # one of the article's figures (Rev 6.1 §4.7)
                 extra = {"figure": b["figure"], "image": b["image"], "caption": b["caption"]}
@@ -519,20 +595,31 @@ def checks(job, ctx, log):
                     flags.append(f"Figure {b['figure']} is shown as the article's own image, framed: its diagram description "
                                  f"failed the checks ({b.get('fallback') or 'no usable answer'}).")
             title, text, items = b["title"], b["text"], [x for x in b["items"] if x.strip()]
-            template = b["template"]
-            if failed:
-                # A beat nothing fits is shown as a text card of its own narration, never a "template needed" card;
-                # only a beat with no narration at all stays a placeholder.
+            family = b["template"] if b["template"] in RENDERER else None
+            template, extra_data = (family and RENDERER[family]) or b["template"], {}
+            if b.get("figure"):
+                template = b["template"]
+            elif failed:
+                # A beat that fails a check the model cannot fix is shown as Statement, in the beat's own narration
+                # (a person or place stays Slot, which is always valid); never a placeholder card.
                 lines = narration_lines(ids, by_id)
-                template = "text_card" if lines else "placeholder_card"
-                if lines:
-                    title, text, items = "", lines[0], lines[1:]
-            add(template=template, placed_by="model", wanted=b["template"],
+                if family == "slot" and title:
+                    # a person or place stays a slot; the label loses numbers the facts do not hold ("Name, 1885 to 1972" -> "Name")
+                    failed, template, extra_data = False, "slot", {}
+                    title = re.sub(r"[\s,(]*\d.*$", "", title).strip() or title
+                else:
+                    template, title, text, items = "statement", "", (lines[0] if lines else ""), []
+                    why = [p.split(": ", 1)[-1] for p in b.get("problems", []) if not soft(p)]
+                    flags.append(f"Beat at {ids[0]} ({b['template']}) fell back to Statement: {'; '.join(why[:2]) or 'no usable plan'}")
+            elif family:
+                template, title, text, items, extra_data = compose(family, title, text, items)
+            if extra_data:
+                extra["extra"] = extra_data
+            add(template=template, family=("statement" if failed else family or b["template"]), placed_by="model", wanted=b["template"],
+                fell_back=bool(failed and not b.get("figure")),
                 start=round(start, 3), end=round(end, 3), seconds=round(end - start, 3), section=n, sentences=ids,
                 title=title, text=text, items=items, facts=f_ids, analysis=a_ids,
                 provenance_tag=tag, problems=b.get("problems", []), **extra)
-            if b["template"] == NEEDED:
-                flags.append(f"Beat at {ids[0]}: template needed: {b['text'][:140]}")
             flags += [f"Beat at {ids[0]} ({b['template']}): {p.split(': ', 1)[1]}" for p in b.get("problems", []) if not failed and soft(p)]
             prev_end = vs[ids[-1]]["end"]
         prev_section = n
@@ -565,15 +652,15 @@ def checks(job, ctx, log):
     model_beats = [b for b in timeline if b["placed_by"] == "model"]
     counts = {}
     for b in model_beats:
-        counts[b["template"]] = counts.get(b["template"], 0) + 1
-    placeholders = counts.get("placeholder_card", 0)
-    fallbacks = placeholders + counts.get("text_card", 0)
+        counts[b.get("family") or b["template"]] = counts.get(b.get("family") or b["template"], 0) + 1
+    fallbacks = sum(1 for b in model_beats if b.get("fell_back"))
     if model_beats and fallbacks / len(model_beats) > 0.2:
-        flags.append(f"{fallbacks} of {len(model_beats)} beats fell back to a text card or placeholder: the plan needs another pass before Visuals.")
+        flags.append(f"{fallbacks} of {len(model_beats)} beats fell back to Statement: the plan needs another pass before Visuals.")
     ctx["sb_timeline"] = timeline
     ctx["sb_flags"] = flags
     ctx["sb_counts"] = counts
-    log.info("Timeline: %d beats (%d planned by the model, %d text cards, %d placeholders), %d flags", len(timeline), len(model_beats), counts.get("text_card", 0), placeholders, len(flags))
+    ctx["sb_fallbacks"] = fallbacks
+    log.info("Timeline: %d beats (%d planned by the model, %d fell back to Statement), %d flags", len(timeline), len(model_beats), fallbacks, len(flags))
 
 
 def lists(job, ctx, log):
@@ -585,9 +672,9 @@ def lists(job, ctx, log):
     facts = {f["id"]: f for f in ing["facts"]}
     assets, data, k = [], [], 0
     for b in ctx["sb_timeline"]:
-        if b["placed_by"] != "model" or b["template"] in ("placeholder_card", "text_card"):
+        if b["placed_by"] != "model" or b.get("fell_back"):
             continue
-        needs = m["templates"][b["template"]].get("needs")
+        needs = m["templates"].get(b.get("family") or b["template"], {}).get("needs")
         if needs in ("document", "image"):
             k += 1
             link = ""
@@ -600,8 +687,8 @@ def lists(job, ctx, log):
             assets.append({"asset_id": f"A{k:02d}", "beat": b["beat"], "kind": "document capture" if needs == "document" else "image",
                            "description": b["title"], "source_link": link, "licence": "", "credit": "",
                            "status": "capture automatically" if link else "to supply"})
-        if needs == "facts" and b["template"] in ("bar_chart", "timeline", "cost_accumulator"):
-            data.append({"beat": b["beat"], "template": b["template"], "title": b["title"], "items": b["items"], "facts": b["facts"],
+        if needs == "facts" and (b.get("family") or b["template"]) in ("chart", "event", "number") and (b["items"] or b.get("family") != "event"):
+            data.append({"beat": b["beat"], "template": b.get("family") or b["template"], "title": b["title"], "items": b["items"], "facts": b["facts"],
                          "complete": not any("not in the facts" in p for p in b["problems"])})
     placed = {b["figure"]: b for b in ctx["sb_timeline"] if b.get("figure")}
     noted = ctx.get("sb_figures", {})
@@ -614,7 +701,7 @@ def lists(job, ctx, log):
             f"a chart: pointed out to the planner for {f['sentences'][0]}" if f and f.get("chart") else "not in the video")
         figures.append({"figure": im.get("figure"), "file": im["file"], "kind": im.get("kind"),
                         "summary": (im.get("reading") or {}).get("summary", ""), "used": how})
-    diagram = [b["beat"] for b in ctx["sb_timeline"] if b["template"] in ("architecture_evolve", "concept_diagram", "process_flow", "bar_chart")]
+    diagram = [b["beat"] for b in ctx["sb_timeline"] if (b.get("family") or b["template"]) in ("process", "structure", "chart", "comparison", "ranking")]
     ctx["sb_lists"] = {"assets": assets, "data": data, "figures": figures, "diagram_beats": diagram}
     with open(episode(ctx) / "assets.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["asset_id", "beat", "kind", "description", "source_link", "licence", "credit", "status"])
@@ -645,7 +732,7 @@ def report(job, ctx, log):
     planned = [b for b in tl if b["placed_by"] == "model"]
     md = [f"# Storyboard: {ctx['episode_id']}", "",
           f"- **Beats:** {len(tl)} ({len(planned)} planned by the model, {len(tl) - len(planned)} cards placed by the engine)",
-          "- **Templates used (share of planned beats):** " + ", ".join(
+          "- **Families used (share of planned beats):** " + ", ".join(
               f"{k} ×{v} ({v / max(1, len(planned)):.0%})" for k, v in sorted(counts.items(), key=lambda x: -x[1])),
           f"- **Assets to get:** {len(ls['assets'])} (see `assets.csv`) · **Data-driven visuals:** {len(ls['data'])} · **Figures in the article:** {len(ls['figures'])}",
           f"- **Model time:** {model_s / 60:.0f} min over {sum(len(c['attempts']) for c in calls.values())} requests",
@@ -662,8 +749,10 @@ def report(job, ctx, log):
             section = b["section"]
             md += [f"### Section {section}: {ctx['sb_beats'][str(section)]['name']}  ", f"*music: {moods.get(section) or 'none suggested'}*", ""]
         head = f"**{b['beat']}** · {_clock(b['start'])} to {_clock(b['end'])} ({b['seconds']:.0f} s) · `{b['template']}`"
-        if b["template"] in ("placeholder_card", "text_card"):
-            head += f" (wanted: {b['wanted']})"
+        if b.get("fell_back"):
+            head += f" (fell back from: {b['wanted']})"
+        elif b.get("family") and b["family"] != b["template"]:
+            head += f" (family: {b['family']})"
         md.append(head + f" · {', '.join(b['sentences'])}  ")
         if b["title"]:
             md.append(f"title: {b['title']}  ")
@@ -691,7 +780,7 @@ def report(job, ctx, log):
     meta["stage"] = "storyboard-done"
     meta["updated"] = created
     write_yaml(ep / "metadata.yaml", meta)
-    ctx["sb_summary"] = {"beats": len(tl), "placeholders": counts.get("placeholder_card", 0), "text_cards": counts.get("text_card", 0), "assets": len(ls["assets"]),
+    ctx["sb_summary"] = {"beats": len(tl), "fallbacks": ctx.get("sb_fallbacks", 0), "assets": len(ls["assets"]),
                          "flags": len(flags), "minutes": round(model_s / 60)}
 
 
@@ -700,5 +789,5 @@ def save(job, ctx, log):
     ep = episode(ctx)
     head = git_save(repo, ep.relative_to(repo).as_posix(), f"{ctx['episode_id']}: Storyboard (run {job.run_id})", log)
     c = ctx["sb_summary"]
-    ctx["summary"] = (f"{ctx['episode_id']} Storyboard done: {c['beats']} beats ({c['text_cards']} text cards, {c['placeholders']} placeholders), {c['assets']} assets to get, "
+    ctx["summary"] = (f"{ctx['episode_id']} Storyboard done: {c['beats']} beats ({c['fallbacks']} fell back to Statement), {c['assets']} assets to get, "
                       f"{c['flags']} flags, {c['minutes']} min of model time. Review: {ep.name}/storyboard.md (saved to GitHub, {head})")
