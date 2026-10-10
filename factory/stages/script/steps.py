@@ -18,7 +18,7 @@ from .common import (NEXT, ROLES, banned_from_profile, call, check_sentence, cle
 S = {"type": "string"}
 T = {**S, "minLength": 3}
 IDS = {"type": "array", "items": S}
-SHOWS = ["number", "chart", "diagram", "timeline", "document", "quotation", "person_or_place", "text"]
+SHOWS = ["statement", "number", "event", "comparison", "chart", "process", "structure", "ranking", "evidence", "slot"]       # the ten visual families (Rev 7)
 HOOK = {"type": "object", "required": ["id", "event_date", "event", "opening", "consequence", "ruled_out", "bridge", "facts"],
         "properties": {"id": S, "event_date": S, "event": S, "opening": T, "consequence": S, "ruled_out": S, "bridge": S, "facts": IDS}}
 PLAN = {"type": "object", "required": ["hooks", "chosen_hook", "why", "thesis", "title", "promise", "sections", "order_reason", "sponsor_after"],

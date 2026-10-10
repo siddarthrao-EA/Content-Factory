@@ -26,7 +26,7 @@ Write the section as sentences, in order. For each sentence:
 - beat: "hook", "promise", "role_question", "next_episode" or "none".
 - visual: what the screen should show while the sentence is spoken.
   - kind: "evidence" if the screen proves the sentence, "tone" if it sets the mood.
-  - show: one of number, chart, diagram, timeline, document, quotation, person_or_place, text.
+  - show: the visual family, one of: statement (a claim in words), number (one figure and what it is compared with), event (a dated action, or a short dated sequence), comparison (two or three things side by side), chart (quantities over time or across categories), process (steps, a path, a gate, a bypass), structure (what sits where and what talks to what), ranking (ranked levels or layers), evidence (the exact words of a named source), slot (a person, place or object).
   - what: one short line naming the data, diagram or document, using only what the facts give. No logos, no footage, no screenshots, no photographs of things, no colours or styling.
 
 When an explanation is ruled out, word it exactly as strongly as the facts do: if a fact names something as a cause, the script may say it is "not the only cause", never that it is "not a cause".
