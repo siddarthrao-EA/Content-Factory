@@ -16,6 +16,9 @@
 | D7 | **Order of design work:** colour roles, type scale, spacing grid, icon set, shared components, about 10 visual families that every stage can name. Templates are then derived from these. No engine change before the design is final. |
 | D8 | **Light mode is the base for write-ups and for the video** (2026-10-10, later the same day). Whether dark survives at all, for example as emphasis cards, is open. |
 | D9 | **Chart and diagram frames: light base everywhere, with the red as the highlight** (option a, 2026-10-10). The red is proposed as Rosso Corsa #D40000 and is taken as accepted unless Siddarth changes it. PolyMatter is the preferred reference for chart grammar, diagrams and transitions (techniques only, on our light base). Dark frames are out unless he asks for them back. |
+| D10 | **Type scale accepted:** caption 28, label 36, title 48, statement 64, stat 96, hero 144 (px at 1080p); never below 28; at most three sizes in a frame (2026-10-10). |
+| D11 | **Typefaces kept:** IBM Plex Serif, Inter, IBM Plex Mono (all free). |
+| D12 | **The monospaced measure line under every title is wanted.** |
 
 ## 2. Findings from the ep01 and ep02 visuals that shaped this
 
@@ -88,3 +91,18 @@ Pace: entrances about 0.3 s, fades about 0.6 s, draws and washes 1.5 to 3 s, not
 ## 9. Type scale and grid, first proposal (not decided)
 
 See `docs/design/type-grid-board-v0.png`. Tokens at 1080p: caption 28, label 36, title 48 (caps, +8% tracking), statement 64, stat 96, hero 144. Serif (IBM Plex Serif SemiBold) for numbers and statements, Inter for titles and labels, IBM Plex Mono for the measure line. Never below 28 px; at most three sizes in a frame. Grid: 12 columns of 118 px, 24 px gutter, margins 120 px left and right, 72 px top and bottom, spacing in multiples of 8. Zones: title 72 to 200, content 232 to 912, footer 960 to 1008 (source and provenance tag).
+
+## 10. Icon set candidates (free and open source), drawn and compared 2026-10-10
+
+See `docs/design/icon-libraries-v0.png` and `docs/design/icon-weights-and-nodes-v0.png`. Packages fetched from the npm registry and checked: licence, count, weights.
+
+| Library | Licence | Size | Weights and states | Notes |
+|---|---|---|---|---|
+| Phosphor | MIT | 1,512 icons | six weights of the same shape: thin, light, regular, bold, fill, duotone | Refined, lighter lines. Fill gives an "active" look. Drawn as filled paths, which Manim renders reliably. |
+| Tabler | MIT | 5,184 outline, 1,054 filled | outline, filled on about a fifth | Largest coverage. Heavier 2 px strokes. Most icons have no filled twin. |
+| Lucide | ISC | 2,141 | stroke width is a setting; no fills | Almost the same look as Tabler. |
+| IBM Carbon | Apache 2.0 | 2,631 at 32 px | outline, few filled twins | More angular and technical; missed three of 22 test concepts under the names tried. |
+
+All 22 test concepts (database, server, cloud, chip, user, team, document, scales, shield, lock, warning, regulator, chart, settings, flow, audit, time, money, car, plane, hospital, factory) exist in Phosphor, Tabler and Lucide.
+
+Recommendation: **Phosphor as the single set**: regular in ink for the inactive look, fill in red for the active look, duotone for secondary. One set only, so the look stays consistent. A concept with no icon gets a plain box with its label, never a mixed-in icon from another set. Proposed icon sizes on the 8 px grid: 48 beside a label, 80 in a diagram node, 144 for a pictogram. The MIT licence text is kept in the repo.
