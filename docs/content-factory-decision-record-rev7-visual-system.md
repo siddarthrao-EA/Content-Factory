@@ -19,6 +19,9 @@
 | D10 | **Type scale accepted:** caption 28, label 36, title 48, statement 64, stat 96, hero 144 (px at 1080p); never below 28; at most three sizes in a frame (2026-10-10). |
 | D11 | **Typefaces kept:** IBM Plex Serif, Inter, IBM Plex Mono (all free). |
 | D12 | **The monospaced measure line under every title is wanted.** |
+| D13 | **Icon family: Phosphor only** (2026-10-10). |
+| D14 | **A concept with no icon gets a plain labelled box**, never an icon from another set. |
+| D15 | **Active look: red fill icon** (inactive: regular weight in ink). |
 
 ## 2. Findings from the ep01 and ep02 visuals that shaped this
 
@@ -106,3 +109,28 @@ See `docs/design/icon-libraries-v0.png` and `docs/design/icon-weights-and-nodes-
 All 22 test concepts (database, server, cloud, chip, user, team, document, scales, shield, lock, warning, regulator, chart, settings, flow, audit, time, money, car, plane, hospital, factory) exist in Phosphor, Tabler and Lucide.
 
 Recommendation: **Phosphor as the single set**: regular in ink for the inactive look, fill in red for the active look, duotone for secondary. One set only, so the look stays consistent. A concept with no icon gets a plain box with its label, never a mixed-in icon from another set. Proposed icon sizes on the 8 px grid: 48 beside a label, 80 in a diagram node, 144 for a pictogram. The MIT licence text is kept in the repo.
+
+## 11. Shared components, first proposal (not decided)
+
+Drawn at true size on four boards: `docs/design/components-A-v0.png` to `components-D-v0.png`. All sizes in pixels at 1080p, all text 28 or larger.
+
+**Colour roles.** Red marks the thing being discussed now. Ink is the default. Grey is context and inactive. Steel is a second series in a chart. Line is for rules and borders.
+
+**Frame chrome.** A red tag (72 x 12) opens every frame; title 48 caps; mono measure line 28; source line and provenance tag in the footer at 28.
+
+| Component | Spec |
+|---|---|
+| Node | 320 x 240 (280 x 240 inside a zone). Icon 80, label 36 Inter Medium, tag line 28 mono caps. States: inactive (white card, grey border, ink icon), active (red 5 px border, red fill icon), dim (38% opacity). No icon: a plain labelled box. |
+| Connector | 4 px grey, 6 px red when active, 18 px head. Variants: labelled (28), numbered (44 px badge), not allowed (dashed), blocked (ends in a bar). |
+| Badge, chip, tag | Badge: 44 px red circle, white number. Chip: red, white caps 28 bold, for a word or a gate. Tag: the 72 x 12 bar. |
+| Zone and gate | Dashed rounded boundary with a mono 28 tab; 300 px between zones; a gate is a chip centred on the boundary line. |
+| Pictogram row | Phosphor fill 56 px; counted items in red; dashed limit line with a chip; items after the limit dimmed. |
+| Timeline bar | Blocks in red, ink, grey and steel on a ruler; labels 28 bold caps; ticks 28 mono. |
+| Chart parts | Light gridlines, ticks 28, years 36, values in serif 64, context in grey and the discussed part or latest value in red, direct labels and no legend, a dashed event marker with a 28 label, a period bracket with a chip, a leader line. |
+| Stat block | Serif 144 or 96 in red, caps label 36 (24 characters a line at most), mono measure line 28 with a baseline and period. |
+| Quote card | Serif 64 in lines of about 20 characters, red quote mark, name 36, source 28. |
+| Document excerpt | White card; surrounding text 28 grey; the phrase on screen at 36 with a red highlight and underline; zoom to it. |
+| Image slot | Neutral tinted frame with a dashed top edge, a Phosphor image icon and a mono caption (name and dates): a labelled gap for an image added in Resolve. |
+| Text stack | Serif 64; each line replaces the last; small caps joiner at 28. |
+
+Rules found while drawing: a node needs 240 px of height once the tag line is at least 28; a gate chip needs 300 px between zones; a stat label cannot exceed 24 capitals at 36 px.
