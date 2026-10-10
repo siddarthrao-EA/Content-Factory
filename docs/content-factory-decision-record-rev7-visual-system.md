@@ -45,3 +45,21 @@ Open: the red itself (Rosso Corsa #D40000 as drawn, or brighter), whether the da
 ## 4. Still to do, in order
 
 Type scale, spacing grid, icon set (candidates all free: Tabler Icons MIT, Lucide ISC, Phosphor MIT, IBM Carbon Apache 2.0), shared components, the visual families, then templates. PolyMatter frames are needed before components and families are final.
+
+## 5. Reference analysis: PolyMatter (17 screen recordings from two videos, 2026-10-10)
+
+Read from contact sheets (20 evenly spaced frames per recording). Stills show style and structure, not speed, easing or sound. Principles only; nothing is copied.
+
+**Look.** Every data frame sits on one deep red field with a soft vignette and a faint grid. White text, one highlight colour (amber), a second series in teal, white for context. Footage and document scans are the only frames that are not red. Titles are bold all-caps with wide tracking; a tiny monospaced all-caps subtitle carries the measure and period.
+
+**Chart grammar worth adopting:** lines draw on from left to right; series labelled directly with a short leader; a vertical dashed event marker with a label; a bracket-and-arrows annotation over a period; a highlight that sweeps along part of a line, with a pointer arrow; zooming into one region and re-labelling the axes; the latest period in the highlight colour; two scales when needed.
+
+**Cards and diagrams:** a big number over a caps label; a stacked sum with plus signs; a text stack where each line is replaced by the next; a pictogram row that fills up year by year with a dashed limit line; two icon rows matched by connector lines; a horizontal life-stage timeline of colour blocks with rulers, panned along; a conceptual chart with axis labels on the arrows and an explicit "not actual data" caption; a source web page or document scan with the key phrase highlighted and a slow zoom to it; a book cover as a small source inset.
+
+**Transitions:** footage tinted red that dissolves into the chart (a colour wash); a glitch tear into a document scan; crossfades between a chart and a stat. About half the runtime is real footage between graphics.
+
+**What does not transfer:** the cutaways (we have no footage, image intake or licence gate; the plan is a labelled image slot that Siddarth fills in Resolve), and the exact red-field look (see section 6).
+
+## 6. Open question raised by the references
+
+D8 says light for the video. The reference puts nearly all data frames on a red field, which is neither light nor dark. See `docs/design/chart-style-comparison-v0.png`. Options: (a) light base everywhere, with the red as the highlight; (b) light for explainer and text frames, a red field for data and diagram frames; (c) red field throughout.
