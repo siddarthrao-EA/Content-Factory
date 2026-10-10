@@ -22,6 +22,7 @@
 | D13 | **Icon family: Phosphor only** (2026-10-10). |
 | D14 | **A concept with no icon gets a plain labelled box**, never an icon from another set. |
 | D15 | **Active look: red fill icon** (inactive: regular weight in ink). |
+| D16 | **Shared components accepted as drawn** (2026-10-10): chips red with white text, the mono tag line under a node label, the image slot as a labelled neutral frame. |
 
 ## 2. Findings from the ep01 and ep02 visuals that shaped this
 
@@ -134,3 +135,43 @@ Drawn at true size on four boards: `docs/design/components-A-v0.png` to `compone
 | Text stack | Serif 64; each line replaces the last; small caps joiner at 28. |
 
 Rules found while drawing: a node needs 240 px of height once the tag line is at least 28; a gate chip needs 300 px between zones; a stat label cannot exceed 24 capitals at 36 px.
+
+## 12. Visual families, first proposal (not decided)
+
+Drawn on `docs/design/families-1-v0.png` to `families-3-v0.png`, built only from the section 11 components. **A closed list of ten families that every stage names.** A beat belongs to exactly one family.
+
+| # | Family | The narration is about | The planner supplies, from facts only | Variants | Python checks |
+|---|---|---|---|---|---|
+| 1 | Statement | a claim in words | the sentence, at most 3 lines | statement card, text stack, text card | text comes from the narration; serif 96 up to 8 words, otherwise 64 |
+| 2 | Number | a figure and what it is compared with | number, unit, baseline, period | stat block, pair with arrow, stacked sum, pictogram count | number is in the facts; a change needs a baseline and a period (the Economist rule); percent is not percentage point |
+| 3 | Event and timeline | an actor's dated action, or a sequence | date, actor, action; or 2 to 6 dated items | event card, timeline on a ruler, life-stage blocks | a date is only as exact as the facts give |
+| 4 | Comparison | two or three things side by side | 2 or 3 items, each a heading and 2 to 4 short rows, one active | two or three panels, before and after, paired bars | rows from the facts or sentence; numbers in the facts |
+| 5 | Chart | quantities over time or categories | series with at least 2 real numbers, unit, the finding as the title | line, bars | numbers only from the facts; one unit; at least 2 values |
+| 6 | Process | steps, a path, a gate, a block, a bypass | 2 to 6 nodes, connector kinds, gate chip | nodes and connectors, numbered | labels from the facts or sentence; at most 6 nodes |
+| 7 | Structure | what sits where and what talks to what | up to 3 zones, up to 4 nodes in each, links, boundary, gate | zone diagram, actors and system, staged architecture | counts within limits; labels from the facts |
+| 8 | Ranking | ranked levels, layers, a stack | 3 to 6 ordered levels with a line each | ladder, stack | order follows the article |
+| 9 | Evidence | words a source actually says | a verbatim passage, speaker, source | quote card, document excerpt, web page | passage is word for word in the article, otherwise the beat drops to Statement |
+| 10 | Slot | a person, place or object | a label (name, dates) | image slot, framed article image | none; always valid |
+
+Outside the families, as chrome: chapter card, source cards, intro and outro, sponsor card, end screen, next-episode card.
+
+**Rules proposed**
+1. Every beat names one family from the closed list. "Template needed" no longer exists.
+2. A family always has a valid minimal form from the beat's own sentence. When a check fails, Python drops the beat to Statement (or to Slot for a person or place); never a placeholder card.
+3. The script stage's visual hint list becomes the family list: number to Number, chart to Chart, diagram to Process, Structure or Ranking, timeline to Event and timeline, document and quotation to Evidence, person_or_place to Slot, text to Statement, and Comparison is added.
+4. At most 3 beats in a row from the same family; the report shows each family's share.
+
+**Coverage test.** All 16 placeholder requests from ep01 and ep02 land in a family, none left over:
+- Real-world imagery (collage of decks, split screen of a building and a protest sign, factory floor, Mill portrait) goes to Slot.
+- Flows with a block or a gate (blocked path, bypass of a policy gate, a clause processed by a model into a risk score) go to Process.
+- The NIOSH hierarchy goes to Ranking.
+- Automation versus human-in-the-loop, and manual versus automated decisions, go to Comparison.
+- A well-designed architecture goes to Structure.
+- SEC findings go to Evidence if the article quotes them, otherwise Statement.
+- The two rejected quote cards go to Evidence if verbatim, otherwise Statement.
+- "Architectural risks masked by promises" goes to Statement.
+- The next-episode title card is chrome.
+
+**Existing templates:** big_number and cost_accumulator to Number; event_card and timeline to Event and timeline; bar_chart to Chart; process_flow to Process; concept_diagram, architecture_evolve and figure_diagram to Structure; role_triptych to Comparison; thesis_card, kinetic_text and text_card to Statement; quote_card and document_highlight to Evidence; photo_frame and figure_frame to Slot; placeholder_card is retired.
+
+**New to build:** Ranking, Comparison, Slot (as designed), a line chart, Process gate, block and bypass, a pictogram variant of Number. Every existing template is re-themed to the light base, red highlight, the six type sizes and the grid.
