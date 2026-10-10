@@ -15,6 +15,7 @@
 | D6 | **References are for principles, not copying.** Economist Style Guide: writing, numbers, journalistic rigour, basic colours and chart principles. ByteByteGo System Design: visual language. Two object-oriented design books: technical content and vocabulary. PolyMatter: transitions, cards, graphs and relationship diagrams (frames to be supplied). |
 | D7 | **Order of design work:** colour roles, type scale, spacing grid, icon set, shared components, about 10 visual families that every stage can name. Templates are then derived from these. No engine change before the design is final. |
 | D8 | **Light mode is the base for write-ups and for the video** (2026-10-10, later the same day). Whether dark survives at all, for example as emphasis cards, is open. |
+| D9 | **Chart and diagram frames: light base everywhere, with the red as the highlight** (option a, 2026-10-10). The red is proposed as Rosso Corsa #D40000 and is taken as accepted unless Siddarth changes it. PolyMatter is the preferred reference for chart grammar, diagrams and transitions (techniques only, on our light base). Dark frames are out unless he asks for them back. |
 
 ## 2. Findings from the ep01 and ep02 visuals that shaped this
 
@@ -63,3 +64,7 @@ Read from contact sheets (20 evenly spaced frames per recording). Stills show st
 ## 6. Open question raised by the references
 
 D8 says light for the video. The reference puts nearly all data frames on a red field, which is neither light nor dark. See `docs/design/chart-style-comparison-v0.png`. Options: (a) light base everywhere, with the red as the highlight; (b) light for explainer and text frames, a red field for data and diagram frames; (c) red field throughout.
+
+## 7. Reference analysis: C4 system-context animation (one 40 s clip, Siddarth's own, 2026-10-10)
+
+A dark 1920x1080 clip building a C4 level 1 system context diagram: title with one highlighted word, coloured actor circles, a system boundary box, external systems as boxes, arrows drawn on with labels, and a fade out and in at the end. **Useful:** the build order, one idea per step (actors, then the system, then the external systems, then the connections), which matches how a narrator explains a system. **Not to follow:** labels far too small to read at video size, thin low-contrast lines, a dark base, and no emphasis on the element being discussed. Siddarth prefers the PolyMatter approach.
