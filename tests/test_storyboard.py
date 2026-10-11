@@ -126,7 +126,7 @@ def plan4_bad(text):
 model.answers += [plan4_bad, plan4]
 steps.beats(job, ctx, log, 4)
 ask = model.asked[-1]
-has(ask.split("Your previous answer")[1], "for one event give the date in text"); hasnt(ask.split("Your previous answer")[1], "color", "British")     # spelling is Python's job
+has(ask.split("Your previous answer")[1], "Zone name: part, part, part"); hasnt(ask.split("Your previous answer")[1], "color", "British")     # spelling is Python's job
 has(ask, "Figure 3 of the article is already placed as a diagram over " + s3[0], "[hint:", "Quotations this section may show")
 hasnt(ask.split("Sentences (id")[1].split("Facts and analysis")[0], s3[0] + " (")
 sec = ctx["sb_beats"]["4"]
@@ -208,5 +208,16 @@ md = (ep / "storyboard.md").read_text()
 has(md, "share of planned beats", "figure_diagram", "redrawn as a staged diagram", "the article's image, framed", "stages: 3")
 data = ld("storyboard.json")
 assert data["timeline"][-1]["template"] == "end_screen"
+
+# ep02 run, 2026-10-11: what the real model did, and what Python now repairs
+t, ti, tx, it, ex = steps.compose("process", "Control path", "", ["Step | request enters path", "Step | guardrail check", "Step | harmful path blocked"])
+eq(it, ["request enters path", "guardrail check", "harmful path blocked"])                         # "Step" is not a name: the detail is
+t, ti, tx, it, ex = steps.compose("ranking", "Controls", "", ["Level | Eliminate", "Level | Substitute", "Level | Redress"])
+eq(it, ["Eliminate", "Substitute", "Redress"])
+eq(steps.compose("ranking", "Controls", "", ["1 | Eliminate | no capability", "2 | Substitute | lower risk", "3 | Redress | pay"])[3][0], "Eliminate | no capability")
+eq(chk(B(["S09-02"], "ranking", "Levels", items=["Level 1 | Eliminate", "Level 2 | Substitute", "Level 3 | Redress"])), [])   # level numbers are not figures
+eq(chk(B(["S09-02"], "structure", "Boundary", items=["Risk zone: pricing, model"])), [])                                 # one zone is a structure
+eq(chk(B(["S01-01"], "event", "Cruise drags a pedestrian", "2025", ["2025: MIT examines it", "2025: more"])), [])           # the event above its own ruler
 model.done()
 print("storyboard: all tests pass")
+

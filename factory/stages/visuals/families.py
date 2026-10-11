@@ -274,13 +274,13 @@ class SourceCard(Family):
         title = (self.title or "Sources").upper()
         head, bottom = self.head(title if not total else f"{title} ({self.d.get('part', 1)} OF {total})")
         first = int(self.d.get("first") or 1)
-        step = min(102, (C.CONTENT_BOTTOM - 260) / len(items))
+        step = min(112, (1000 - 270) / len(items))
         rows = []
         for i, item in enumerate(items):
-            cy = 290 + i * step
+            cy = 280 + i * step
             num = self.place(self.text(f"{first + i:02d}", "caption", self.th.accent, mono=True), C.GX, cy, "left")
-            txt = self.place(self.text(C.fit(self, item, "label", CW - 110), "label", self.fg), C.GX + 100, cy, "left")
-            rule = self.rule(C.GX + 100, cy + step / 2 - 4, C.GX + CW, cy + step / 2 - 4, self.th.line, 2)
+            txt = self.place(self.para(item, 32, CW - 110, max_lines=2), C.GX + 100, cy, "left")
+            rule = self.rule(C.GX + 100, cy + step / 2 - 1, C.GX + CW, cy + step / 2 - 1, self.th.line, 2)
             rows.append(VGroup(num, txt, rule))
         self.open_with(head, rt=0.4)
         self.go(min(1.8, self.T * 0.4), LaggedStart(*[FadeIn(r, shift=UP * 0.06) for r in rows], lag_ratio=0.25))

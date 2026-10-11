@@ -29,3 +29,14 @@ Comparison "before and after" and "paired bars"; Ranking "stack"; Chart without 
 2. On the HP: `factory status` shows no run, then `git pull` in both repos.
 3. On the HP: IBM Plex Mono is installed (the Visuals stage stops with a clear message if it is not).
 4. Run `factory start datadomine ep02 --from=storyboard`, then the new episode in full.
+
+## Round 2 (after the first confirming run, ep02, 2026-10-11)
+
+| ID | What the run showed | Fix |
+|---|---|---|
+| R7-15 | The model wrote "Step | request enters path" and "Level | Eliminate": every process node was labelled "Step" and every ranking rung "Level". The menu wording asked for exactly that. | Menu wording fixed with examples. Python also repairs it: a generic word as the name is replaced by the detail (`compose`). |
+| R7-16 | 12 of 66 beats fell back to Statement; several because list numbers ("Level 1", "1 |") were read as figures not in the facts. | Level, tier, layer, rank, zone, gate and more count as ordinals; "1 |" is list numbering. |
+| R7-17 | One dated item failed the event check three times. | Python turns one "date: event" item into the date and the event. A date in text together with items is allowed (the event above its ruler). |
+| R7-18 | A dash in an evidence speaker failed three times. | Dashes in the speaker and source are Python's; the quotation keeps the article's punctuation. |
+| R7-19 | A structure with one zone, and a statement of 186 characters, failed. | Structure takes one to three zones; Statement allows 200 characters. |
+| R7-20 | Node tag lines and source lines were cut to one line ("HARMFUL PATH BLOCKED" cut). | Tag lines wrap to two lines; source lines wrap to two lines at 32 px. |

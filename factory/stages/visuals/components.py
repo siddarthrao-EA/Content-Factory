@@ -124,10 +124,10 @@ def node(b, x, y, label, tagline=None, ic=None, state="inactive", w=320, h=240, 
     mark_fill = icon(b, ic, "fill", b.th.accent, 80) if ic and mark_reg is not None else None
     tag_mob = None
     if tagline:
-        tag_mob = b.text(fit(b, str(tagline).upper(), "caption", w - 40, mono=True), "caption", b.th.slate, mono=True)
+        tag_mob = tag_lines(b, str(tagline).upper(), w - 40)
     if flow:
         lab_h = label_mob.height * U
-        content = (92 if mark_reg is not None else 0) + lab_h + (46 if tag_mob is not None else 0)
+        content = (92 if mark_reg is not None else 0) + lab_h + (tag_mob.height * U + 24 if tag_mob is not None else 0)
         if auto:
             h = max(28 + content + 28, 120)
     card = RoundedRectangle(corner_radius=16 / U, width=w / U, height=h / U, stroke_color=b.th.accent if active else b.th.line,
@@ -142,7 +142,7 @@ def node(b, x, y, label, tagline=None, ic=None, state="inactive", w=320, h=240, 
                 b.place(m, cx, top + 40)
             top += 92
         b.place(lab, cx, top + lab_h / 2)
-        ty = top + lab_h + 24
+        ty = top + lab_h + 12 + (tag_mob.height * U / 2 if tag_mob is not None else 0)
     else:
         if mark_reg is not None:
             for m in (mark_reg, mark_fill):
@@ -165,6 +165,20 @@ def node(b, x, y, label, tagline=None, ic=None, state="inactive", w=320, h=240, 
     g.card, g.reg, g.fill = card, mark_reg, mark_fill
     g.box = (x, y, w, h)
     return g
+
+
+def tag_lines(b, s, max_px):
+    """A mono 28 tag line, wrapped to at most two lines (a long one is cut at the end and reported)."""
+    from kit import wrap
+    lines = wrap(s, 28, max_px, b.th.mono)
+    if len(lines) > 2:
+        b.warn(f"tag line cut to two lines: {s[:40]}")
+        lines = [lines[0], lines[1].rstrip(" ,;:") + "…"]
+    m = b.text("\n".join(lines), "caption", b.th.slate, mono=True, line_spacing=0.9)
+    if m.width > max_px / U:
+        b.warn(f"tag line squeezed to fit: {s[:40]}")
+        m.scale_to_fit_width(max_px / U)
+    return m
 
 
 def set_active(b, g, on):

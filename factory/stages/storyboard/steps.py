@@ -197,8 +197,8 @@ def _text_problems(text):
     return out + british_problems(text)
 
 
-NUMBERING = re.compile(r"^\s*\(?\d{1,2}[.):]\s+")                                          # "1. " at the start of an item
-ORDINAL = re.compile(r"\b(component|step|stage|question|condition|part|phase|option|point|no\.?|number)\s+\d{1,2}\b", re.I)
+NUMBERING = re.compile(r"^\s*\(?\d{1,2}\s*(?:[.):|\-]\s+|\s+\|\s*)")                    # "1. " or "1 | " at the start of an item
+ORDINAL = re.compile(r"\b(component|step|stage|question|condition|part|phase|option|point|no\.?|number|level|tier|layer|rank|zone|gate|pillar|principle|rule|control|measure)\s+\d{1,2}\b", re.I)
 
 
 def shown_numbers(b):
@@ -298,7 +298,7 @@ def check_beat(b, menu, times, linked, said=""):
             out.append(f"drop: {label}: the values of one chart must all measure the same thing in the same unit")
     if name == "event" and n:
         if b["text"].strip():
-            out.append(f"{label}: an event with a date in text has no items; leave them empty, or leave text empty for a sequence")
+            pass                                                    # the event above a ruler of its sequence
         elif n < 2:
             out.append(f"{label}: a sequence needs at least two dated items; for one event give the date in text")
         elif any(not numbers_in(x.partition(":")[0]) for x in items):
@@ -316,6 +316,19 @@ def pair_of(item):
     """ "233: 2024" -> a pair (a number before the colon); a baseline such as "on 2024" is not."""
     a, sep, _ = item.partition(":")
     return bool(sep and any(c.isdigit() for c in a))
+
+
+GENERIC = re.compile(r"^(step|level|stage|phase|tier|layer|item|point)\s*\d*$", re.I)
+
+
+def _named(item):
+    """ "Name | detail" -> (name, detail). When the model wrote a generic word as the name ("Step | request enters path"),
+    the detail is the name: Python repairs it, because a retry would not make the model's format any clearer."""
+    name, _, tag = item.partition("|")
+    name, tag = name.strip(), tag.strip()
+    if GENERIC.match(name) and tag:
+        return tag, ""
+    return name, tag
 
 
 def icon_for(text):
@@ -343,8 +356,8 @@ def compose(family, title, text, items):
     elif family == "process":
         steps = []
         for it in items:
-            label, _, tag = it.partition("|")
-            steps.append((label.strip(), tag.strip()))
+            label, tag = _named(it)
+            steps.append((label, tag))
         items = [f"{a} | {b}" if b else a for a, b in steps]
         extra = {"icons": [icon_for(a + " " + b) for a, b in steps], "numbered": True}
         g = re.search(r"gate after (\d+)\s*:\s*([^;]+)", text, re.I)
@@ -369,6 +382,7 @@ def compose(family, title, text, items):
         heads = [x.partition("|")[0] for x in items]
         extra = {"icons": [icon_for(h) for h in heads], "active": len(items) - 1}
     elif family == "ranking":
+        items = [" | ".join(x for x in _named(it) if x) for it in items]
         top, _, bottom = text.partition("|")
         extra = {"top_label": top.strip(), "bottom_label": bottom.strip(), "active": len(items) - 1}
         text = ""
@@ -464,11 +478,15 @@ def beats(job, ctx, log, n):
     def fix(a):
         for b in a["beats"]:
             fix_strings(b, british, skip=("sentences", "template"))
-            if b["template"] != "evidence":                         # a dash in a label is Python's to replace, never a retry
-                b["title"], b["text"] = source_dashes(b["title"]), source_dashes(b["text"])
-                b["items"] = [source_dashes(x) for x in b["items"]]
+            b["title"] = source_dashes(b["title"])                  # a dash in a label is Python's to replace, never a retry
+            b["items"] = [source_dashes(x) for x in b["items"]]
+            if b["template"] != "evidence":                         # a quotation keeps the article's own punctuation
+                b["text"] = source_dashes(b["text"])
             b["sentences"] = [x for s in b["sentences"] for x in re.findall(r"S\d{2}-\d{2}", s)]
             b["items"] = [x for x in b["items"] if x.strip()]
+            if b["template"] == "event" and not b["text"].strip() and len(b["items"]) == 1 and ":" in b["items"][0]:
+                date, _, what = b["items"][0].partition(":")       # one dated item is one event: the date large, who did what below
+                b["text"], b["title"], b["items"] = date.strip(), what.strip() or b["title"], []
             if b["template"] == "event":                            # a day or month the facts do not give is Python's to remove
                 support = " ".join(said(b["sentences"]) + " " + x.get("statement", "") + " " + x.get("quote", "") for x in linked(b["sentences"]))
                 b["text"] = given_dates(b["text"], support)
