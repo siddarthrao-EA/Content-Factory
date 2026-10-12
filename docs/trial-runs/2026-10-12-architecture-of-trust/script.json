@@ -1,0 +1,1913 @@
+{
+ "episode_id": "dd-ep03 (trial)",
+ "title": "66%. 46%. 9%. Why trust in autonomous AI has a price",
+ "promise": "This video establishes why trust in an autonomous system carries a price, whether or not anyone budgets for it.",
+ "thesis": "Trust is a load-bearing input to an autonomous system's economics, and the architecture that makes it inspectable has three layers: measurement, audit and fail-safe.",
+ "order_reason": "The Cruise event is moved to the front as the hook. Every later section follows the essay's order of ideas.",
+ "hooks": [
+  {
+   "id": "H001",
+   "event_date": "October 2, 2023",
+   "event": "A Cruise robotaxi in San Francisco failed to register a pedestrian pinned beneath it and dragged her roughly 20 feet.",
+   "opening": "On October 2, 2023, a Cruise robotaxi in San Francisco failed to register a pedestrian pinned beneath it, and dragged her roughly 20 feet.",
+   "consequence": "Trust in fully self-driving cars among American drivers fell from 15 percent to 9 percent within a year.",
+   "ruled_out": "The technology had not changed, and the timing and the industry's own statements point to a single event.",
+   "bridge": "Trust has a price that almost nobody budgeting for an autonomous system counts.",
+   "facts": [
+    "F033",
+    "F034",
+    "F006",
+    "F007",
+    "F011"
+   ]
+  },
+  {
+   "id": "H002",
+   "event_date": "October 29, 2018",
+   "event": "Lion Air Flight 610 crashed into the Java Sea after MCAS repeatedly activated on erroneous sensor data, killing all 189 aboard.",
+   "opening": "On October 29, 2018, Lion Air Flight 610 crashed into the Java Sea, killing all 189 aboard.",
+   "consequence": "A second crash 5 months later led to a 20-month worldwide grounding of the aircraft.",
+   "ruled_out": "A single sensor failure was part of the cause, not the whole of it.",
+   "bridge": "The same gap between authority and visible limits exists in autonomous systems today.",
+   "facts": [
+    "F048",
+    "F049",
+    "F050"
+   ]
+  },
+  {
+   "id": "H003",
+   "event_date": "January 2021",
+   "event": "Boeing entered a $2.5 billion deferred prosecution agreement with the Department of Justice.",
+   "opening": "In January 2021, Boeing entered a $2.5 billion deferred prosecution agreement with the Department of Justice.",
+   "consequence": "The formal penalties were under 14 percent of the estimated total cost of more than $20 billion.",
+   "ruled_out": "The cost was not only a matter of fines.",
+   "bridge": "Most of the bill arrives in forms that no penalty schedule lists.",
+   "facts": [
+    "F053",
+    "F056",
+    "F057"
+   ]
+  }
+ ],
+ "chosen_hook": "H001",
+ "why": "A dated event with a named actor and a measurable consequence; the survey statistics support it but cannot be the hook.",
+ "sections": [
+  {
+   "n": 1,
+   "name": "Seven seconds",
+   "chapter": "Seven seconds",
+   "kind": "hook",
+   "purpose": "Open on the Cruise event, its measurable consequence, and the promise.",
+   "words": 85,
+   "actual_words": 86,
+   "facts": [
+    "F006",
+    "F007",
+    "F011",
+    "F033",
+    "F034"
+   ],
+   "analysis": [
+    "A024",
+    "A026",
+    "A027"
+   ]
+  },
+  {
+   "n": 2,
+   "name": "The 20-point gap",
+   "chapter": "The 20-point gap",
+   "kind": "body",
+   "purpose": "Show the gap between use and trust.",
+   "words": 55,
+   "actual_words": 50,
+   "facts": [
+    "F001",
+    "F002",
+    "F003",
+    "F004",
+    "F005"
+   ],
+   "analysis": []
+  },
+  {
+   "n": 3,
+   "name": "Baier",
+   "chapter": "What trust is",
+   "kind": "framework",
+   "purpose": "Trust as accepted vulnerability; betrayal against disappointment; where the goodwill question lands.",
+   "words": 135,
+   "actual_words": 132,
+   "facts": [
+    "F013",
+    "F014",
+    "F015",
+    "F016",
+    "F017",
+    "F018",
+    "F020"
+   ],
+   "analysis": [
+    "A028"
+   ]
+  },
+  {
+   "n": 4,
+   "name": "Luhmann",
+   "chapter": "Trust in systems",
+   "kind": "framework",
+   "purpose": "Personal trust against system trust, and the chain from a public failure to non-adoption.",
+   "words": 145,
+   "actual_words": 147,
+   "facts": [
+    "F021",
+    "F022",
+    "F023",
+    "F024",
+    "F025",
+    "F033"
+   ],
+   "analysis": [
+    "A001",
+    "A002",
+    "A029"
+   ]
+  },
+  {
+   "n": 5,
+   "name": "The economists",
+   "chapter": "The price of verifying",
+   "kind": "body",
+   "purpose": "Four economists, one conclusion: trust lowers the cost of every exchange.",
+   "words": 125,
+   "actual_words": 133,
+   "facts": [
+    "F026",
+    "F027",
+    "F028",
+    "F029",
+    "F030",
+    "F031"
+   ],
+   "analysis": [
+    "A003",
+    "A004"
+   ]
+  },
+  {
+   "n": 6,
+   "name": "Where the threads meet",
+   "chapter": "Reliance without trust",
+   "kind": "body",
+   "purpose": "Connect trust to executive agency and show dependence without trust.",
+   "words": 125,
+   "actual_words": 136,
+   "facts": [
+    "F006",
+    "F007",
+    "F008",
+    "F032"
+   ],
+   "analysis": [
+    "A005",
+    "A006",
+    "A007",
+    "A008",
+    "A009"
+   ]
+  },
+  {
+   "n": 7,
+   "name": "Cruise",
+   "chapter": "Cruise",
+   "kind": "case",
+   "purpose": "Ability failure on day one, integrity failure on day two, consequences for fourteen months.",
+   "words": 180,
+   "actual_words": 185,
+   "facts": [
+    "F033",
+    "F034",
+    "F035",
+    "F036",
+    "F037",
+    "F038",
+    "F039",
+    "F040",
+    "F042",
+    "F043"
+   ],
+   "analysis": [
+    "A010"
+   ]
+  },
+  {
+   "n": 8,
+   "name": "Boeing",
+   "chapter": "Boeing",
+   "kind": "case",
+   "purpose": "A system with authority and no visible boundary; the penalties as the small number.",
+   "words": 195,
+   "actual_words": 201,
+   "facts": [
+    "F045",
+    "F046",
+    "F047",
+    "F048",
+    "F049",
+    "F050",
+    "F051",
+    "F052",
+    "F053",
+    "F054",
+    "F055",
+    "F056",
+    "F057",
+    "F058",
+    "F059"
+   ],
+   "analysis": [
+    "A011"
+   ]
+  },
+  {
+   "n": 9,
+   "name": "The same two failures",
+   "chapter": "Two failures, one pattern",
+   "kind": "body",
+   "purpose": "The cost fell on every stakeholder; the ability and integrity split.",
+   "words": 105,
+   "actual_words": 109,
+   "facts": [
+    "F040",
+    "F060",
+    "F061",
+    "F062"
+   ],
+   "analysis": [
+    "A012",
+    "A013"
+   ]
+  },
+  {
+   "n": 10,
+   "name": "The architecture of trust",
+   "chapter": "The three layers",
+   "kind": "framework",
+   "purpose": "Mayer, Davis and Schoorman mapped to measurement, audit and fail-safe layers.",
+   "words": 170,
+   "actual_words": 169,
+   "facts": [
+    "F062",
+    "F063",
+    "F064",
+    "F065",
+    "F066",
+    "F067"
+   ],
+   "analysis": [
+    "A014",
+    "A015",
+    "A016",
+    "A017",
+    "A018"
+   ]
+  },
+  {
+   "n": 11,
+   "name": "The vendor test",
+   "chapter": "The vendor test",
+   "kind": "body",
+   "purpose": "Three requests, each for an artefact, replace the question of trustworthiness.",
+   "words": 105,
+   "actual_words": 109,
+   "facts": [],
+   "analysis": [
+    "A019",
+    "A020",
+    "A021"
+   ]
+  },
+  {
+   "n": 12,
+   "name": "Close",
+   "chapter": "What it costs",
+   "kind": "ending",
+   "purpose": "Limits of the evidence, the thesis, the bookend, the three role questions.",
+   "words": 150,
+   "actual_words": 163,
+   "facts": [
+    "F006",
+    "F007",
+    "F009",
+    "F033",
+    "F035",
+    "F068"
+   ],
+   "analysis": [
+    "A013",
+    "A014",
+    "A015",
+    "A016",
+    "A020",
+    "A022",
+    "A023",
+    "A024",
+    "A025"
+   ]
+  }
+ ],
+ "sponsor_after": 6,
+ "sentences": [
+  {
+   "id": "S01-01",
+   "section": 1,
+   "text": "On October 2, 2023, a Cruise robotaxi in San Francisco failed to register a pedestrian pinned beneath it, and dragged her roughly 20 feet.",
+   "facts": [
+    "F033",
+    "F034"
+   ],
+   "analysis": [],
+   "beat": "hook",
+   "visual": {
+    "kind": "evidence",
+    "show": "event",
+    "what": "October 2, 2023: a Cruise robotaxi, San Francisco"
+   },
+   "words": 25,
+   "start": 0.0,
+   "end": 10.714285714285715
+  },
+  {
+   "id": "S01-02",
+   "section": 1,
+   "text": "Trust in a fully self-driving car among American drivers fell from 15 percent in 2022 to 9 percent in 2023.",
+   "facts": [
+    "F006",
+    "F007"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "chart",
+    "what": "AAA trust line, 2022 to 2023"
+   },
+   "words": 22,
+   "start": 11.064285714285715,
+   "end": 20.492857142857144
+  },
+  {
+   "id": "S01-03",
+   "section": 1,
+   "text": "The underlying technology had not changed in between.",
+   "facts": [],
+   "analysis": [
+    "A026"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "Nothing else had changed"
+   },
+   "words": 8,
+   "start": 20.84285714285714,
+   "end": 24.27142857142857
+  },
+  {
+   "id": "S01-04",
+   "section": 1,
+   "text": "The timing, and the industry's own statements, point to a single event.",
+   "facts": [
+    "F011"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "One event"
+   },
+   "words": 12,
+   "start": 24.62142857142857,
+   "end": 29.764285714285712
+  },
+  {
+   "id": "S01-05",
+   "section": 1,
+   "text": "This video establishes why trust in an autonomous system carries a price, whether or not anyone budgets for it.",
+   "facts": [],
+   "analysis": [
+    "A024",
+    "A027"
+   ],
+   "beat": "promise",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "The question of the video"
+   },
+   "words": 19,
+   "start": 30.114285714285714,
+   "end": 38.25714285714285
+  },
+  {
+   "id": "S02-01",
+   "section": 2,
+   "text": "In April 2025, KPMG and the University of Melbourne published a survey of more than 48,000 people in 47 countries.",
+   "facts": [
+    "F001",
+    "F002"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "48,000 people, 47 countries"
+   },
+   "words": 22,
+   "start": 40.75714285714285,
+   "end": 50.18571428571428
+  },
+  {
+   "id": "S02-02",
+   "section": 2,
+   "text": "66 percent said they already use AI regularly.",
+   "facts": [
+    "F003"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "chart",
+    "what": "bar: 66 percent use AI regularly"
+   },
+   "words": 8,
+   "start": 50.53571428571428,
+   "end": 53.96428571428571
+  },
+  {
+   "id": "S02-03",
+   "section": 2,
+   "text": "Only 46 percent said they are willing to trust it.",
+   "facts": [
+    "F004"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "chart",
+    "what": "bar: 46 percent willing to trust"
+   },
+   "words": 10,
+   "start": 54.3142857142857,
+   "end": 58.59999999999999
+  },
+  {
+   "id": "S02-04",
+   "section": 2,
+   "text": "That 20-point gap is the entire subject of this video.",
+   "facts": [
+    "F005"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "the 20-point gap, bracketed"
+   },
+   "words": 10,
+   "start": 58.94999999999999,
+   "end": 63.23571428571427
+  },
+  {
+   "id": "S03-01",
+   "section": 3,
+   "text": "Annette Baier's 1986 paper, Trust and Antitrust, is widely treated as the paper that opened the study of trust in philosophy.",
+   "facts": [
+    "F013"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "slot",
+    "what": "Ethics, 1986: Baier, Trust and Antitrust"
+   },
+   "words": 22,
+   "start": 65.73571428571428,
+   "end": 75.16428571428571
+  },
+  {
+   "id": "S03-02",
+   "section": 3,
+   "text": "Baier defines trust as accepted vulnerability to another's power to harm one.",
+   "facts": [
+    "F014"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "evidence",
+    "what": "the definition, highlighted word by word"
+   },
+   "words": 12,
+   "start": 75.5142857142857,
+   "end": 80.65714285714284
+  },
+  {
+   "id": "S03-03",
+   "section": 3,
+   "text": "Trust needs discretion: a vending machine has none, so it either dispenses or it does not.",
+   "facts": [
+    "F015"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "vending machine: nothing to judge"
+   },
+   "words": 16,
+   "start": 81.00714285714285,
+   "end": 87.86428571428571
+  },
+  {
+   "id": "S03-04",
+   "section": 3,
+   "text": "When a machine keeps a coin, that is annoyance: a probability did not go the right way.",
+   "facts": [
+    "F016"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "vending machine: disappointment"
+   },
+   "words": 17,
+   "start": 88.21428571428571,
+   "end": 95.5
+  },
+  {
+   "id": "S03-05",
+   "section": 3,
+   "text": "When a trusted doctor turns out negligent, an expectation of goodwill, not just competence, has been violated.",
+   "facts": [
+    "F017"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "doctor: betrayal"
+   },
+   "words": 17,
+   "start": 95.85,
+   "end": 103.13571428571429
+  },
+  {
+   "id": "S03-06",
+   "section": 3,
+   "text": "Richard Holton's 1994 gloss makes that the test: trust is present wherever the failure is betrayal, not a mere let-down.",
+   "facts": [
+    "F018"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "The test: betrayal, not let-down"
+   },
+   "words": 21,
+   "start": 103.48571428571428,
+   "end": 112.48571428571428
+  },
+  {
+   "id": "S03-07",
+   "section": 3,
+   "text": "Whether any of this applies to software is contested, but the goodwill question lands on the organisation that built and operates the system, not on the model.",
+   "facts": [
+    "F020"
+   ],
+   "analysis": [
+    "A028"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "structure",
+    "what": "person, then organisation and architecture, model inside"
+   },
+   "words": 27,
+   "start": 112.83571428571427,
+   "end": 124.40714285714284
+  },
+  {
+   "id": "S04-01",
+   "section": 4,
+   "text": "An autonomous system stands in for thousands of decisions that nobody audits one by one.",
+   "facts": [],
+   "analysis": [
+    "A029"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "Thousands of decisions"
+   },
+   "words": 15,
+   "start": 126.90714285714284,
+   "end": 133.33571428571426
+  },
+  {
+   "id": "S04-02",
+   "section": 4,
+   "text": "For that scale, the better guide is Niklas Luhmann, who in 1968 defined trust as a mechanism for reducing complexity.",
+   "facts": [
+    "F021"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "Luhmann, 1968: trust reduces complexity"
+   },
+   "words": 21,
+   "start": 133.68571428571428,
+   "end": 142.68571428571428
+  },
+  {
+   "id": "S04-03",
+   "section": 4,
+   "text": "Personal trust comes from repeated dealings with a known individual.",
+   "facts": [
+    "F022"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "personal trust"
+   },
+   "words": 10,
+   "start": 143.03571428571428,
+   "end": 147.32142857142856
+  },
+  {
+   "id": "S04-04",
+   "section": 4,
+   "text": "System trust attaches to an apparatus nobody has seen inside, such as a currency or an airline.",
+   "facts": [
+    "F022"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "system trust"
+   },
+   "words": 17,
+   "start": 147.67142857142855,
+   "end": 154.95714285714283
+  },
+  {
+   "id": "S04-05",
+   "section": 4,
+   "text": "A bank balance is trusted because of regulation, deposit insurance and institutional accountability, not because anyone audited the bank.",
+   "facts": [
+    "F023"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "structure",
+    "what": "bank: regulation, insurance, accountability"
+   },
+   "words": 19,
+   "start": 155.30714285714282,
+   "end": 163.44999999999996
+  },
+  {
+   "id": "S04-06",
+   "section": 4,
+   "text": "A robotaxi rider extends the same trust to the sensors, the code, the escalation paths and the organisation behind them.",
+   "facts": [
+    "F024"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "structure",
+    "what": "robotaxi: sensors, code, escalation, organisation"
+   },
+   "words": 20,
+   "start": 163.79999999999995,
+   "end": 172.37142857142854
+  },
+  {
+   "id": "S04-07",
+   "section": 4,
+   "text": "When a public failure breaks system trust, the uncertainty can no longer be set aside, everyone verifies from scratch, and the end of that chain is non-adoption.",
+   "facts": [
+    "F025"
+   ],
+   "analysis": [
+    "A001"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "process",
+    "what": "public failure, uncertainty, re-verify, non-adoption"
+   },
+   "words": 27,
+   "start": 172.72142857142853,
+   "end": 184.29285714285712
+  },
+  {
+   "id": "S04-08",
+   "section": 4,
+   "text": "In the author's reading, that chain describes the whole robotaxi industry after October 2023, not only Cruise.",
+   "facts": [
+    "F033"
+   ],
+   "analysis": [
+    "A002"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "chart",
+    "what": "the AAA dip under the chain"
+   },
+   "words": 18,
+   "start": 184.6428571428571,
+   "end": 192.35714285714283
+  },
+  {
+   "id": "S05-01",
+   "section": 5,
+   "text": "In 1972, Kenneth Arrow wrote that virtually every commercial transaction carries an element of trust, and in 1974 he called trust an important lubricant of a social system.",
+   "facts": [
+    "F026",
+    "F027"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "event",
+    "what": "1972 and 1974: Arrow"
+   },
+   "words": 30,
+   "start": 194.85714285714283,
+   "end": 207.7142857142857
+  },
+  {
+   "id": "S05-02",
+   "section": 5,
+   "text": "Oliver Williamson's 1993 paper treats trust as the variable that sets how much an organisation spends on contracting, monitoring and enforcement.",
+   "facts": [
+    "F028"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "event",
+    "what": "1993: Williamson"
+   },
+   "words": 22,
+   "start": 208.0642857142857,
+   "end": 217.4928571428571
+  },
+  {
+   "id": "S05-03",
+   "section": 5,
+   "text": "In 1997, Stephen Knack and Philip Keefer studied 29 market economies and found generalised trust strongly associated with growth and investment.",
+   "facts": [
+    "F029",
+    "F030"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "29 market economies, 1997"
+   },
+   "words": 22,
+   "start": 217.84285714285713,
+   "end": 227.27142857142854
+  },
+  {
+   "id": "S05-04",
+   "section": 5,
+   "text": "Francis Fukuyama's 1995 book adds that a society's radius of trust shapes the kind of firm it can build.",
+   "facts": [
+    "F031"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "event",
+    "what": "1995: Fukuyama"
+   },
+   "words": 20,
+   "start": 227.62142857142857,
+   "end": 236.19285714285715
+  },
+  {
+   "id": "S05-05",
+   "section": 5,
+   "text": "Together they say that trust lowers the cost of every exchange it touches, and that a firm which must verify everything cannot grow beyond what one person can check.",
+   "facts": [],
+   "analysis": [
+    "A003"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "structure",
+    "what": "four names converge on one verdict"
+   },
+   "words": 29,
+   "start": 236.54285714285714,
+   "end": 248.97142857142856
+  },
+  {
+   "id": "S05-06",
+   "section": 5,
+   "text": "That is the constraint an autonomous system exists to remove.",
+   "facts": [],
+   "analysis": [
+    "A004"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "The constraint to remove"
+   },
+   "words": 10,
+   "start": 249.32142857142858,
+   "end": 253.60714285714286
+  },
+  {
+   "id": "S06-01",
+   "section": 6,
+   "text": "The first part of this series argued that genuine autonomy needs judgement and action, and that most enterprise systems do not reach action.",
+   "facts": [],
+   "analysis": [
+    "A005"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "Judgement, then action"
+   },
+   "words": 23,
+   "start": 256.10714285714283,
+   "end": 265.96428571428567
+  },
+  {
+   "id": "S06-02",
+   "section": 6,
+   "text": "Each time an organisation lets a system act, it accepts a vulnerability it cannot fully verify, and without trust every decision reverts to human verification.",
+   "facts": [],
+   "analysis": [
+    "A006",
+    "A007"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "Trust makes executive agency affordable"
+   },
+   "words": 25,
+   "start": 266.3142857142857,
+   "end": 277.0285714285714
+  },
+  {
+   "id": "S06-03",
+   "section": 6,
+   "text": "The KPMG data shows how thin that foundation is.",
+   "facts": [],
+   "analysis": [
+    "A008"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "How thin the foundation is"
+   },
+   "words": 9,
+   "start": 277.3785714285714,
+   "end": 281.2357142857142
+  },
+  {
+   "id": "S06-04",
+   "section": 6,
+   "text": "66 percent of respondents rely on AI output without evaluating its accuracy, and 56 percent report mistakes at work because of it.",
+   "facts": [
+    "F032"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "66 percent rely without checking, 56 percent report mistakes"
+   },
+   "words": 22,
+   "start": 281.58571428571423,
+   "end": 291.0142857142857
+  },
+  {
+   "id": "S06-05",
+   "section": 6,
+   "text": "That is dependence without trust, and it snaps hardest when something goes publicly wrong.",
+   "facts": [],
+   "analysis": [
+    "A008"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "Dependence without trust"
+   },
+   "words": 14,
+   "start": 291.36428571428564,
+   "end": 297.36428571428564
+  },
+  {
+   "id": "S06-06",
+   "section": 6,
+   "text": "The AAA series suggests trust is a shared resource: one firm's failure depleted it for the category, and it was still only 13 percent in 2025.",
+   "facts": [
+    "F006",
+    "F007",
+    "F008"
+   ],
+   "analysis": [
+    "A009"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "chart",
+    "what": "AAA line completes: 15, 9, 13 percent"
+   },
+   "words": 27,
+   "start": 297.71428571428567,
+   "end": 309.2857142857142
+  },
+  {
+   "id": "S06-07",
+   "section": 6,
+   "text": "The next question is what that costs when it breaks, and two real failures answer it.",
+   "facts": [],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "What does it cost when it breaks?"
+   },
+   "words": 16,
+   "start": 309.63571428571424,
+   "end": 316.4928571428571
+  },
+  {
+   "id": "S07-01",
+   "section": 7,
+   "text": "On October 2, 2023, a pedestrian was struck by a human-driven vehicle and thrown into the path of a Cruise robotaxi, which braked.",
+   "facts": [
+    "F033",
+    "F034"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "event",
+    "what": "October 2, 2023: the robotaxi braked"
+   },
+   "words": 24,
+   "start": 381.4928571428571,
+   "end": 391.77857142857135
+  },
+  {
+   "id": "S07-02",
+   "section": 7,
+   "text": "Its perception system did not register that a person was pinned beneath it, and as it pulled over it dragged her roughly 20 feet.",
+   "facts": [
+    "F034"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "event",
+    "what": "the perception system did not register her"
+   },
+   "words": 24,
+   "start": 392.1285714285714,
+   "end": 402.41428571428565
+  },
+  {
+   "id": "S07-03",
+   "section": 7,
+   "text": "That was an ability failure: the system's competence did not match the situation.",
+   "facts": [
+    "F043"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "Ability failure"
+   },
+   "words": 13,
+   "start": 402.7642857142857,
+   "end": 408.33571428571423
+  },
+  {
+   "id": "S07-04",
+   "section": 7,
+   "text": "California's DMV found that Cruise had withheld roughly 7 seconds of video showing the dragging.",
+   "facts": [
+    "F035"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "evidence",
+    "what": "DMV finding: 7 seconds withheld"
+   },
+   "words": 15,
+   "start": 408.68571428571425,
+   "end": 415.1142857142857
+  },
+  {
+   "id": "S07-05",
+   "section": 7,
+   "text": "A third-party investigation found that more than 100 Cruise employees, including senior leadership and legal counsel, knew the vehicle had dragged the victim.",
+   "facts": [
+    "F036"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "more than 100 employees knew"
+   },
+   "words": 24,
+   "start": 415.46428571428567,
+   "end": 425.74999999999994
+  },
+  {
+   "id": "S07-06",
+   "section": 7,
+   "text": "None of them disclosed it in meetings the next day with the mayor's office, NHTSA and the DMV.",
+   "facts": [
+    "F037"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "event",
+    "what": "the next day: three meetings, no disclosure"
+   },
+   "words": 18,
+   "start": 426.09999999999997,
+   "end": 433.8142857142857
+  },
+  {
+   "id": "S07-07",
+   "section": 7,
+   "text": "That was an integrity failure: the organisation did not do what it represented itself as doing.",
+   "facts": [],
+   "analysis": [
+    "A010"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "Integrity failure"
+   },
+   "words": 16,
+   "start": 434.16428571428565,
+   "end": 441.0214285714285
+  },
+  {
+   "id": "S07-08",
+   "section": 7,
+   "text": "Within 3 weeks, California suspended Cruise's operating permits, and in November 2023 the CEO, Kyle Vogt, resigned.",
+   "facts": [
+    "F038",
+    "F039"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "event",
+    "what": "permits suspended, CEO resigns"
+   },
+   "words": 18,
+   "start": 441.3714285714285,
+   "end": 449.08571428571423
+  },
+  {
+   "id": "S07-09",
+   "section": 7,
+   "text": "In December 2023, 900 employees, 24 percent of the workforce, lost their jobs.",
+   "facts": [
+    "F040"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "900 employees, 24 percent"
+   },
+   "words": 15,
+   "start": 449.4357142857142,
+   "end": 455.86428571428564
+  },
+  {
+   "id": "S07-10",
+   "section": 7,
+   "text": "By late 2024, General Motors had ended the robotaxi programme, after reported losses above $10 billion.",
+   "facts": [
+    "F042"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "more than $10 billion in reported losses"
+   },
+   "words": 18,
+   "start": 456.2142857142856,
+   "end": 463.92857142857133
+  },
+  {
+   "id": "S08-01",
+   "section": 8,
+   "text": "Boeing's 737 MAX carried an automated system, MCAS, built to compensate for larger, repositioned engines.",
+   "facts": [
+    "F045"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "process",
+    "what": "engines moved, handling changed, MCAS added"
+   },
+   "words": 18,
+   "start": 466.4285714285713,
+   "end": 474.142857142857
+  },
+  {
+   "id": "S08-02",
+   "section": 8,
+   "text": "MCAS could repeatedly push the nose down based on one angle-of-attack sensor, with no redundant check on it.",
+   "facts": [
+    "F046",
+    "F047"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "process",
+    "what": "one sensor, MCAS, nose down, no second check"
+   },
+   "words": 18,
+   "start": 474.49285714285696,
+   "end": 482.2071428571427
+  },
+  {
+   "id": "S08-03",
+   "section": 8,
+   "text": "Lion Air Flight 610 crashed on October 29, 2018, and Ethiopian Airlines Flight 302 on March 10, 2019.",
+   "facts": [
+    "F048",
+    "F049"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "event",
+    "what": "two dates, two flights"
+   },
+   "words": 26,
+   "start": 482.55714285714265,
+   "end": 493.6999999999998
+  },
+  {
+   "id": "S08-04",
+   "section": 8,
+   "text": "The 346 deaths led to a 20-month worldwide grounding.",
+   "facts": [
+    "F050"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "346, then 20 months"
+   },
+   "words": 12,
+   "start": 494.0499999999998,
+   "end": 499.19285714285695
+  },
+  {
+   "id": "S08-05",
+   "section": 8,
+   "text": "The root cause was an ability failure. An integrity failure sat on top of it.",
+   "facts": [],
+   "analysis": [
+    "A011"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "Ability, then integrity"
+   },
+   "words": 15,
+   "start": 499.5428571428569,
+   "end": 505.97142857142836
+  },
+  {
+   "id": "S08-06",
+   "section": 8,
+   "text": "Boeing had not described MCAS in the flight manuals, and most pilots flying the plane did not know the system existed.",
+   "facts": [
+    "F051"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "Not in the manuals"
+   },
+   "words": 21,
+   "start": 506.3214285714283,
+   "end": 515.3214285714283
+  },
+  {
+   "id": "S08-07",
+   "section": 8,
+   "text": "A December 2020 Senate committee report found that Boeing and FAA officials had, in its words, established a pre-determined outcome for MCAS re-certification testing.",
+   "facts": [
+    "F052"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "evidence",
+    "what": "Senate committee report, December 2020"
+   },
+   "words": 25,
+   "start": 515.6714285714284,
+   "end": 526.385714285714
+  },
+  {
+   "id": "S08-08",
+   "section": 8,
+   "text": "Formal penalties came to about $2.7 billion: a $2.5 billion agreement with the Department of Justice and a $200 million SEC fine.",
+   "facts": [
+    "F053",
+    "F054",
+    "F055"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "chart",
+    "what": "bar: $2.7 billion in formal penalties"
+   },
+   "words": 30,
+   "start": 526.735714285714,
+   "end": 539.5928571428569
+  },
+  {
+   "id": "S08-09",
+   "section": 8,
+   "text": "Estimated total costs exceed $20 billion, so the penalties were under 14 percent of the bill.",
+   "facts": [
+    "F056",
+    "F057"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "chart",
+    "what": "bar: $20 billion and more in total cost"
+   },
+   "words": 17,
+   "start": 539.9428571428568,
+   "end": 547.2285714285712
+  },
+  {
+   "id": "S08-10",
+   "section": 8,
+   "text": "Roughly $25 billion to $28 billion in market value was erased within days of the second crash.",
+   "facts": [
+    "F058",
+    "F059"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "chart",
+    "what": "bars: $25 to 28 billion erased, up to $53 billion at risk"
+   },
+   "words": 19,
+   "start": 547.5785714285711,
+   "end": 555.7214285714282
+  },
+  {
+   "id": "S09-01",
+   "section": 9,
+   "text": "In both cases a real technical limitation existed, and on its own it was a serious but survivable engineering problem.",
+   "facts": [],
+   "analysis": [
+    "A012"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "Cruise and Boeing: the technical limitation"
+   },
+   "words": 20,
+   "start": 558.2214285714282,
+   "end": 566.7928571428567
+  },
+  {
+   "id": "S09-02",
+   "section": 9,
+   "text": "In both cases the organisation obscured, minimised or concealed where the system's authority and limits actually sat.",
+   "facts": [],
+   "analysis": [
+    "A012"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "Cruise and Boeing: what was concealed"
+   },
+   "words": 17,
+   "start": 567.1428571428568,
+   "end": 574.4285714285711
+  },
+  {
+   "id": "S09-03",
+   "section": 9,
+   "text": "The cost of broken trust fell on every stakeholder group: the organisation, customers and the public, employees and shareholders.",
+   "facts": [
+    "F061"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "grid: who paid, by stakeholder"
+   },
+   "words": 19,
+   "start": 574.778571428571,
+   "end": 582.9214285714281
+  },
+  {
+   "id": "S09-04",
+   "section": 9,
+   "text": "At Cruise, most of the employees who lost their jobs had nothing to do with the disclosure decisions.",
+   "facts": [
+    "F060",
+    "F040"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "slot",
+    "what": "the employees"
+   },
+   "words": 18,
+   "start": 583.2714285714281,
+   "end": 590.9857142857138
+  },
+  {
+   "id": "S09-05",
+   "section": 9,
+   "text": "In the author's reading, the ability failures were engineering problems that serious companies recover from, and the integrity failures made them existential for the companies.",
+   "facts": [],
+   "analysis": [
+    "A013"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "matrix: ability recoverable, integrity existential"
+   },
+   "words": 25,
+   "start": 591.3357142857138,
+   "end": 602.0499999999995
+  },
+  {
+   "id": "S09-06",
+   "section": 9,
+   "text": "A framework from 1995 gives that split a structure.",
+   "facts": [
+    "F062"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "A framework gives it a structure"
+   },
+   "words": 10,
+   "start": 602.3999999999995,
+   "end": 606.6857142857139
+  },
+  {
+   "id": "S10-01",
+   "section": 10,
+   "text": "In 1995, Roger Mayer, James Davis and David Schoorman broke trustworthiness into three independent parts, so a party can be highly competent and still untrustworthy.",
+   "facts": [
+    "F062",
+    "F066"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "ranking",
+    "what": "three layers appear: ability, integrity, benevolence"
+   },
+   "words": 26,
+   "start": 609.1857142857137,
+   "end": 620.3285714285709
+  },
+  {
+   "id": "S10-02",
+   "section": 10,
+   "text": "Ability is competence at the task, integrity is doing what is said, consistently and verifiably, and benevolence is orientation toward the other party's good beyond contractual obligation.",
+   "facts": [
+    "F063",
+    "F064",
+    "F065"
+   ],
+   "analysis": [],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "ranking",
+    "what": "three definitions, one per layer"
+   },
+   "words": 27,
+   "start": 620.6785714285709,
+   "end": 632.2499999999994
+  },
+  {
+   "id": "S10-03",
+   "section": 10,
+   "text": "Ability is a measurement layer: confidence scores, calibration curves and accuracy figures that make competence a checkable fact in production.",
+   "facts": [],
+   "analysis": [
+    "A014"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "ranking",
+    "what": "first layer: measurement"
+   },
+   "words": 20,
+   "start": 632.5999999999995,
+   "end": 641.171428571428
+  },
+  {
+   "id": "S10-04",
+   "section": 10,
+   "text": "Integrity is an audit layer: immutable decision logs and explainability outputs, so documented behaviour and actual behaviour cannot silently diverge.",
+   "facts": [],
+   "analysis": [
+    "A015"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "ranking",
+    "what": "second layer: audit"
+   },
+   "words": 20,
+   "start": 641.521428571428,
+   "end": 650.0928571428566
+  },
+  {
+   "id": "S10-05",
+   "section": 10,
+   "text": "Benevolence is a fail-safe layer: the kill switch, the escalation path and the human oversight gate that Article 14 of the EU AI Act requires for high-risk systems.",
+   "facts": [
+    "F067"
+   ],
+   "analysis": [
+    "A016"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "ranking",
+    "what": "third layer: fail-safe"
+   },
+   "words": 28,
+   "start": 650.4428571428566,
+   "end": 662.4428571428566
+  },
+  {
+   "id": "S10-06",
+   "section": 10,
+   "text": "In the author's reading, that layer was absent at Cruise when the sensor missed a person, and at Boeing, where MCAS could act on one sensor alone.",
+   "facts": [],
+   "analysis": [
+    "A017"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "ranking",
+    "what": "Cruise and Boeing fall onto the layers"
+   },
+   "words": 27,
+   "start": 662.7928571428566,
+   "end": 674.3642857142852
+  },
+  {
+   "id": "S10-07",
+   "section": 10,
+   "text": "A written policy that a system defers to a human is not an architecture that makes deferring the only possible outcome.",
+   "facts": [],
+   "analysis": [
+    "A018"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "Policy is not architecture"
+   },
+   "words": 21,
+   "start": 674.7142857142852,
+   "end": 683.7142857142852
+  },
+  {
+   "id": "S11-01",
+   "section": 11,
+   "text": "Asking a vendor whether its system is trustworthy gets the same answer from every vendor, and the vendor may even believe it.",
+   "facts": [],
+   "analysis": [
+    "A019"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "Is it trustworthy? Yes."
+   },
+   "words": 22,
+   "start": 686.2142857142852,
+   "end": 695.6428571428567
+  },
+  {
+   "id": "S11-02",
+   "section": 11,
+   "text": "Three requests replace that question, one for each layer.",
+   "facts": [],
+   "analysis": [
+    "A020"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "ranking",
+    "what": "three requests, three layers"
+   },
+   "words": 9,
+   "start": 695.9928571428567,
+   "end": 699.8499999999996
+  },
+  {
+   "id": "S11-03",
+   "section": 11,
+   "text": "First, a metric that makes the system's ability checkable in production, not only at launch.",
+   "facts": [],
+   "analysis": [
+    "A020"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "ability: show me the metric"
+   },
+   "words": 15,
+   "start": 700.1999999999996,
+   "end": 706.628571428571
+  },
+  {
+   "id": "S11-04",
+   "section": 11,
+   "text": "Second, an audit trail that makes any gap between the documentation and the system's behaviour structurally visible.",
+   "facts": [],
+   "analysis": [
+    "A020"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "integrity: show me the audit trail"
+   },
+   "words": 17,
+   "start": 706.9785714285711,
+   "end": 714.2642857142854
+  },
+  {
+   "id": "S11-05",
+   "section": 11,
+   "text": "Third, the point in the architecture where the system's authority is bounded by something other than its own judgement, enforced in code and not in a policy document.",
+   "facts": [],
+   "analysis": [
+    "A020"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "comparison",
+    "what": "benevolence: show me the boundary"
+   },
+   "words": 28,
+   "start": 714.6142857142853,
+   "end": 726.6142857142853
+  },
+  {
+   "id": "S11-06",
+   "section": 11,
+   "text": "None of the three requires trusting the vendor's intentions. All three require the vendor to show an artefact.",
+   "facts": [],
+   "analysis": [
+    "A021"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "An artefact, not an intention"
+   },
+   "words": 18,
+   "start": 726.9642857142853,
+   "end": 734.678571428571
+  },
+  {
+   "id": "S12-01",
+   "section": 12,
+   "text": "The evidence has limits: Cruise and Boeing are not clean natural experiments, and the AAA timing is strongly suggestive of causation, not proof.",
+   "facts": [],
+   "analysis": [
+    "A022",
+    "A023"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "The limits of the evidence"
+   },
+   "words": 23,
+   "start": 737.178571428571,
+   "end": 747.0357142857139
+  },
+  {
+   "id": "S12-02",
+   "section": 12,
+   "text": "What the cases support is narrower: the ability failures were engineering problems, and a missing or defeated integrity layer made them existential.",
+   "facts": [],
+   "analysis": [
+    "A013"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "ranking",
+    "what": "integrity layer highlighted"
+   },
+   "words": 22,
+   "start": 747.3857142857139,
+   "end": 756.8142857142853
+  },
+  {
+   "id": "S12-03",
+   "section": 12,
+   "text": "In the author's reading, trust is a load-bearing input to an autonomous system's economics, like capital or compute.",
+   "facts": [],
+   "analysis": [
+    "A024"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "ranking",
+    "what": "the stack completes"
+   },
+   "words": 18,
+   "start": 757.1642857142854,
+   "end": 764.878571428571
+  },
+  {
+   "id": "S12-04",
+   "section": 12,
+   "text": "Skipping the architecture that makes it inspectable only defers the cost, unpriced and unowned.",
+   "facts": [],
+   "analysis": [
+    "A024"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "statement",
+    "what": "Deferred, unpriced, unowned"
+   },
+   "words": 14,
+   "start": 765.2285714285711,
+   "end": 771.2285714285711
+  },
+  {
+   "id": "S12-05",
+   "section": 12,
+   "text": "In the author's reading, the bill for October 2, 2023 was one company's decision not to disclose 7 seconds of video.",
+   "facts": [
+    "F033",
+    "F035"
+   ],
+   "analysis": [
+    "A025"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "7 seconds withheld"
+   },
+   "words": 22,
+   "start": 771.5785714285711,
+   "end": 781.0071428571425
+  },
+  {
+   "id": "S12-06",
+   "section": 12,
+   "text": "The price was an industry trust figure cut by 40 percent.",
+   "facts": [
+    "F009",
+    "F006",
+    "F007"
+   ],
+   "analysis": [
+    "A025"
+   ],
+   "beat": "none",
+   "visual": {
+    "kind": "evidence",
+    "show": "number",
+    "what": "15 to 9 percent, a 40 percent fall"
+   },
+   "words": 11,
+   "start": 781.3571428571425,
+   "end": 786.0714285714282
+  },
+  {
+   "id": "S12-07",
+   "section": 12,
+   "text": "Can The Engineer point to the metric that makes ability checkable in production?",
+   "facts": [],
+   "analysis": [
+    "A014",
+    "A020"
+   ],
+   "beat": "role_question",
+   "visual": {
+    "kind": "evidence",
+    "show": "slot",
+    "what": "The Engineer"
+   },
+   "words": 13,
+   "start": 786.4214285714282,
+   "end": 791.9928571428568
+  },
+  {
+   "id": "S12-08",
+   "section": 12,
+   "text": "Can The Architect show the audit trail that exposes any gap between documentation and behaviour?",
+   "facts": [],
+   "analysis": [
+    "A015",
+    "A020"
+   ],
+   "beat": "role_question",
+   "visual": {
+    "kind": "evidence",
+    "show": "slot",
+    "what": "The Architect"
+   },
+   "words": 15,
+   "start": 792.3428571428568,
+   "end": 798.7714285714283
+  },
+  {
+   "id": "S12-09",
+   "section": 12,
+   "text": "Can The Principal name what, other than the system's own operator, can stop it?",
+   "facts": [],
+   "analysis": [
+    "A016",
+    "A020"
+   ],
+   "beat": "role_question",
+   "visual": {
+    "kind": "evidence",
+    "show": "slot",
+    "what": "The Principal"
+   },
+   "words": 14,
+   "start": 799.1214285714283,
+   "end": 805.1214285714283
+  },
+  {
+   "id": "S12-10",
+   "section": 12,
+   "text": "The next episode tests the same idea against real regulatory requirements: [NEXT EPISODE]",
+   "facts": [
+    "F068"
+   ],
+   "analysis": [],
+   "beat": "next_episode",
+   "visual": {
+    "kind": "tone",
+    "show": "statement",
+    "what": "Next episode"
+   },
+   "words": 11,
+   "start": 805.4714285714283,
+   "end": 810.185714285714
+  }
+ ],
+ "words": 1620,
+ "minutes": 11.6
+}

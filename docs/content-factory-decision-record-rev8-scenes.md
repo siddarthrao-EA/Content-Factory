@@ -14,7 +14,7 @@
 | D29 | **Figures stay native to the docx.** Siddarth keeps the images as the docx holds them and does not supply external sources (SVG, CSV). The factory therefore reads chart images from pixels. |
 | D30 | **Synthetic voice stays, as a guide track only.** Siddarth records his own narration in Resolve and meets the clip timings there. The factory voice is never published. This avoids a synthetic voice in the brand. |
 | D31 | **One repo, separate pipelines with separate commands, sharing one core and one lock.** (Option B of the split options.) The one-lock, one-run hardware rule stays. |
-| D32 | **Dark base replaces the light base.** The dark variant ("Nero") of the Rev 7 theme is used, because the light red, steel and grey look was dull and the dark is closer to the website branding. This supersedes D8 and D9 (light base everywhere) and the light chrome cards of D23. |
+| D32 | **Dark base replaces the light base.** The dark variant ("Nero") of the Rev 7 theme is used, because the light red, steel and grey look was dull and the dark is closer to the website branding. This supersedes D8 and D9 (light base everywhere) and the light chrome cards of D23. **Update 2026-10-12:** the red palette is kept for now, because a red palette is closer to PolyMatter. The final colours are decided after the first generated video is seen. |
 | D33 | **Episode choices for the Architecture of Trust, tried first:** hook with the Cruise event (1A); theory first, then the two cases (2A); scenes 3 to 6 kept as four separate scenes (3A), "let's see how this goes". The bookends (seven seconds, the 20-point gap) are agreed in principle and finalised when seen in practice. |
 | D34 | **Hero diagram idea and the open-loop idea are accepted.** One diagram grows through the video (for the Architecture of Trust, Figure 11, the three layers). The scene list marks it. How the factory proposes it: the figure whose caption best matches the essay's title and thesis, confirmed by Siddarth in one line. |
 | D35 | **Prose-heavy scenes use a toolkit, not free drawing.** The argument shape of a paragraph (about eight: definition, contrast, cause chain, sequence, escalation, exception, analogy, objection and answer) is named by the model and drawn by a designed template. The model never free-draws. Accepted for scenes 3 to 6 of the Architecture of Trust. |
@@ -36,7 +36,8 @@
 - **Names** of the pipelines and commands.
 - **Where the old dark brand file** (`DataDomine/brand/datadomine_brand.py`, slate with #E3120B and cyan) and the intro template v3 stand against the theme.
 - **Native figures framed on a dark base:** the essay's figures are light-background PNGs.
-- **One item Siddarth left blank** in his message of 2026-10-12 (his point 5).
+- **The blank "point 5"** of 2026-10-12 was a typo (answered under D32).
+- **Trial run 1 (2026-10-12)** of the Architecture of Trust, played by hand with the factory's real Python checks: `docs/trial-runs/2026-10-12-architecture-of-trust/trial-report.md`. Its findings (scene length, text cards, the three roles) are open design questions listed there.
 
 ## 4. Not tested
 

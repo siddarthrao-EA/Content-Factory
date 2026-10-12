@@ -1,0 +1,166 @@
+{
+ "headings": [
+  [
+   1,
+   "The Architecture of Trust"
+  ],
+  [
+   2,
+   "Where trust starts: an accepted vulnerability"
+  ],
+  [
+   2,
+   "From persons to systems: Luhmann's shift"
+  ],
+  [
+   2,
+   "The economic theory: trust as a priced input, not a mood"
+  ],
+  [
+   2,
+   "Extending the argument to autonomous systems"
+  ],
+  [
+   2,
+   "This has happened before. Two real failures."
+  ],
+  [
+   3,
+   "Cruise, 2023 --- the sensor failed and so did the disclosure."
+  ],
+  [
+   3,
+   "Boeing, 2018--2019 --- a system with real authority and no visible boundary."
+  ],
+  [
+   2,
+   "The architecture of trust"
+  ],
+  [
+   2,
+   "A caveat, and the actual thesis"
+  ],
+  [
+   3,
+   "A note from the author."
+  ]
+ ],
+ "figures": [
+  [
+   1,
+   "People use AI far more than they trust it: 66% use it regularly, 46% a"
+  ],
+  [
+   2,
+   "Reliance versus trust. Failing to dispense is a disappointment; a brea"
+  ],
+  [
+   3,
+   "Where the goodwill question lands. The model has discretion but no int"
+  ],
+  [
+   4,
+   "Personal trust versus system trust, and what happens when system trust"
+  ],
+  [
+   5,
+   "Three disciplines, one conclusion: trust is the mechanism that makes h"
+  ],
+  [
+   6,
+   "Share of U.S. drivers who say they would trust riding in a self-drivin"
+  ],
+  [
+   7,
+   "Cruise, October 2023 to December 2024: an ability failure on day one, "
+  ],
+  [
+   8,
+   "Boeing's formal penalties (\\$2.5B DOJ agreement plus \\$0.2B SEC fine, "
+  ],
+  [
+   9,
+   "The cost of broken trust fell on every stakeholder group in both cases"
+  ],
+  [
+   10,
+   "The two failures mapped onto the three antecedents of trustworthiness "
+  ],
+  [
+   11,
+   "The architecture of trust: the three antecedents of trustworthiness in"
+  ],
+  [
+   12,
+   "The three procurement questions as an inspection checklist: for each l"
+  ]
+ ],
+ "images": 12,
+ "footnotes": 43,
+ "years": [
+  "1968",
+  "1972",
+  "1974",
+  "1986",
+  "1993",
+  "1994",
+  "1995",
+  "1997",
+  "2001",
+  "2011",
+  "2016",
+  "2018",
+  "2019",
+  "2020",
+  "2021",
+  "2022",
+  "2023",
+  "2024",
+  "2025"
+ ],
+ "number_mentions": 177,
+ "quoted_passages": [
+  "2.389705818022747in",
+  "Trust and Antitrust,",
+  "trusting a machine",
+  "accepted vulnerability to another's power to harm one,",
+  "3.5558825459317585in",
+  "trust in a specific technology",
+  "2.8676465441819774in",
+  "4.0147058180227475in",
+  "Gifts and Exchanges,",
+  "an important lubricant of a social system,",
+  "Calculativeness, Trust, and Economic Organization",
+  "Does Social Capital Have an Economic Payoff?",
+  "social capital",
+  "radius of trust",
+  "4.091176727909011in",
+  "system trust",
+  "3.0588232720909887in",
+  "3.8235290901137358in",
+  "3.4411767279090113in",
+  "An Integrative Model of Organizational Trust,",
+  "3.5558825459317585in",
+  "3.8235290901137358in",
+  "this system defers to a human under uncertain conditions",
+  "4.205882545931758in"
+ ],
+ "bold_leadins": [
+  "Figure 1.",
+  "Figure 2.",
+  "Figure 3.",
+  "Figure 4.",
+  "Figure 5.",
+  "Figure 6.",
+  "Figure 7.",
+  "Figure 8.",
+  "Figure 9.",
+  "Figure 10.",
+  "Ability, architecturally, is a measurement layer.",
+  "Integrity, architecturally, is an audit layer.",
+  "Benevolence, architecturally, is a fail-safe layer.",
+  "Figure 11.",
+  "Figure 12."
+ ],
+ "body_words": 6129
+}
