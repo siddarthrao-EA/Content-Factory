@@ -85,3 +85,13 @@ Measured from ep03's `ingest.json`: 30,624 s of model time. Claims about 6 h, fi
 **Trade-off:** a claim in the second half cannot rest on a fact of the first half inside the same section; the `links` piece covers it.
 **To do after the run (decided):** test a smaller Gemma on the HP for the mechanical steps (claims, links, figures) on a sample of two sections, and compare with the 26b output before anything changes. Not done: it needs the HP free.
 **Not tested:** against the real model.
+
+## 8. Design-doc videos for job applications (2026-10-13, under review)
+
+**Source:** the SLUDGE page (`raosiddharthp.github.io/SLUDGE/`, a design doc for the fictional Old Street Mutual) and its customer brief. Measured from the uploaded HTML: 14 sections, about 3,900 words, 11 inline SVG diagrams, 9 tables, no images, one script holding the simulation data. The factory today cannot take it: Intake accepts only `.docx`, the plan requires an event hook, and the channel voice bans first person.
+
+**Siddarth's choices (answering the four questions):** build as a separate design-doc pipeline in the same repo (A); first-person voice (his own narration); both a full walk-through and a 3 to 4 minute pitch from the same scenes; the page only as source.
+
+**Added context:** the aim is job applications for Google FDE and CE roles, about 20 projects. The script should read as a pre-sales pitch from the FDE angle. In Resolve he adds screen captures from Google Cloud and the ML platform, then packages the video with the design doc, the Git link and the documentation.
+
+**Open question he raised the same day:** whether to skip a parallel solution altogether and use Clips for the animations and tell the story in Resolve. Options and a recommendation were put to him; the build of a design-doc pipeline is on hold until he answers. Nothing is built for this.
