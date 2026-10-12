@@ -19,6 +19,8 @@
 | D34 | **Hero diagram idea and the open-loop idea are accepted.** One diagram grows through the video (for the Architecture of Trust, Figure 11, the three layers). The scene list marks it. How the factory proposes it: the figure whose caption best matches the essay's title and thesis, confirmed by Siddarth in one line. |
 | D35 | **Prose-heavy scenes use a toolkit, not free drawing.** The argument shape of a paragraph (about eight: definition, contrast, cause chain, sequence, escalation, exception, analogy, objection and answer) is named by the model and drawn by a designed template. The model never free-draws. Accepted for scenes 3 to 6 of the Architecture of Trust. |
 | D36 | **Business benchmarks (retention, sponsor rates, comparable channels) are for later strategy**, not for the build. Research notes were given in the conversation; none is a build input. |
+| D37 | **Scene 1 closes on the promise in words (option C, 2026-10-12).** No numbers on screen in the scene's last step. The title with its numbers lives in the intro card and the thumbnail. When a title is about a price, its numbers are absolute amounts of money (rule R-003). Which dollar figures the title uses (for example "$10 billion. $20 billion." or "$2.7 billion. $20 billion.") is still open. |
+| D38 | **A rules ledger** (`docs/rules-ledger.md`), kept for every rule that comes out of a review, with Python checks wherever possible. First entries: R-001 the unit follows the claim, R-002 a number is shown only once it has been said, R-003 a price is an absolute amount. |
 
 ## 2. Proposed, not yet decided
 
@@ -34,6 +36,7 @@
 - **The colour code** for ability, integrity and benevolence (the essay's Figures 10 to 12 use blue, amber and red). The theme has one red accent. The dark palette and its roles are also to be settled (the Rev 7 Nero values: background #0E0E10, surface #1A1A1D, ink #F3F1EC, text 2 #A4A7AD, line #2E2E33, accent red #D40000, red for text #FF3B30, data grey #6C6C76, data steel #8FA3B5; the website uses a bluer deep ink, #0D1117).
 - **Whether the palette itself is the dullness,** or the light base was. Dark alone may not change the red, steel and grey roles.
 - **Names** of the pipelines and commands.
+- **The title's own numbers** for the intro card and thumbnail (D37).
 - **Where the old dark brand file** (`DataDomine/brand/datadomine_brand.py`, slate with #E3120B and cyan) and the intro template v3 stand against the theme.
 - **Native figures framed on a dark base:** the essay's figures are light-background PNGs.
 - **The blank "point 5"** of 2026-10-12 was a typo (answered under D32).

@@ -100,15 +100,15 @@ class Scene01(Beat):
         ring = Circle(radius=30 / U, color=RED_TEXT, stroke_width=5).move_to(P(xs[1], ys(9)))
         self.go(0.5, Create(ring))
 
-        # ---------- act 3: the promise (sentence 5): the video's title, as the anchor -----------------
+        # ---------- act 3: the promise (sentence 5), in words. No numbers: option C (2026-10-12), rule R-002 ----------
         self.at(T05 + 0.2)
         chart_all = VGroup(head2, src2, VGroup(*grid), VGroup(*years), d1, d2, n15, n9, line, br, chip, mk, ring, date)
         self.go(0.9, chart_all.animate.set_opacity(0.0))
-        nums = self.place(self.text("66%. 46%. 9%.", "hero", RED_TEXT, serif=True, weight="medium"), C.GX, 470, "left")
-        q = self.place(self.text("Why trust in autonomous AI has a price", "statement", self.fg, serif=True, weight="medium"), C.GX, 640, "left")
-        rule = self.rule(C.GX, 720, C.GX + 180, 720, th.accent, 6)
+        q = self.place(self.text("Why trust in an autonomous system\ncarries a price", "statement", self.fg, serif=True, weight="medium", line_spacing=1.15), C.GX, 470, "left")
+        sub = self.place(self.text("Whether or not anyone budgets for it", "title", th.slate, serif=True, weight="medium"), C.GX, 665, "left")
+        rule = self.rule(C.GX, 745, C.GX + 180, 745, th.accent, 6)
         self.at(T05 + 0.8)
-        self.go(0.9, FadeIn(nums, shift=UP * 0.1))
-        self.at(T05 + 3.2)
         self.go(0.9, FadeIn(q, shift=UP * 0.1))
+        self.at(T05 + 4.4)
+        self.go(0.9, FadeIn(sub, shift=UP * 0.1))
         self.go(0.4, Create(rule))
