@@ -65,3 +65,12 @@ Built at Siddarth's instruction: remove the spin-offs, apply the rules ledger, a
 5. Without the hear-check, captions are timed evenly across each sentence.
 
 **Not tested:** no real Gemma run, no HP run, Kokoro voice on the HP, or Resolve import. Scene clips were rendered only in tests. The Mac and HP are not updated yet.
+
+## 6. First real run, 2026-10-12: the plan did not fit the window (decided: option B)
+
+Run 20261012-132230 on the Architecture of Trust finished Ingest (about 8 hours, 114 facts, 120 analysis points) and stopped at the Scenes plan: the single request was about 15,000 tokens against a limit of about 12,900 (window 16,384, 3,500 kept for the answer). Siddarth chose **option B, two requests**.
+
+- **Part 1 (`plan`):** hooks, title, promise, hero figure and the scenes. It reads the facts (a hook and the title stand on them) but not the analysis, and does not list facts per scene. Measured on the real Ingest file: about 10,400 tokens. If a bigger article still does not fit, the fact lines are cut to 110, then 80 characters, and only then does the run stop for a decision.
+- **Part 2 (`assign-NN`):** the facts and analysis points are given to the scenes in chunks of 100 items, one model request a chunk (about 3 for this article). Python drops scenes that do not exist, files ids in the right list and sorts them. After the last chunk it flags items no scene uses, scenes left with no facts, and an order of ideas that differs from the article's (S-13).
+- The scene-list file and the rest of the stage are unchanged. Resume with `factory start datadomine ep03 --from=scenes`; Ingest is kept.
+- **Not tested:** the two prompts on the real model. The request size of part 1 was measured on the real Ingest data; the size of part 2 was estimated (about 6,500 tokens a chunk).

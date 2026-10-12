@@ -1,0 +1,13 @@
+Below are the scenes of a video planned from an article, and a list of the article's facts and analysis points (id: statement). Say which scenes may use each item.
+
+Scenes:
+$scenes
+
+Rules:
+- Every item below must appear exactly once in the answer, with the numbers of the scenes (1 to $n) that may use it. An item may belong to more than one scene. If an item belongs to no scene, give an empty list.
+- The items are listed in the article's order, and the scenes follow the article's order: an item usually belongs to the scene whose subject it supports.
+- Fact ids start with F and analysis ids start with A. Copy each id exactly.
+- Do not add items that are not listed. Do not write anything about an item beyond its id and its scenes.
+
+Items (id: statement):
+$items

@@ -25,8 +25,7 @@ def plan_answer(text):
     hooks[1]["facts"] = hooks[1]["facts"] + ["A076", "F999"]                  # an analysis id in facts, and an id that does not exist
     secs = [{"name": s["name"], "chapter": s["name"] if s["n"] != 10 else "What each role must decide", "kind": s["kind"], "purpose": "p",
              "words": {1: 150, 2: 250, 3: 250, 4: 250, 5: 0, 6: 200, 7: 150, 8: 150, 9: 150, 10: 100}[s["n"]],
-             "figures": [], "shape": "data", "facts": list(s["facts"]), "analysis": list(s["analysis"])} for s in old["sections"]]
-    secs[8]["facts"] = ["F036", "A047", "A048", "A047"]                       # X-01: the pilot's section 9 mistake
+             "figures": [], "shape": "data"} for s in old["sections"]]
     return {"hooks": hooks, "chosen_hook": "hook_2", "why": "w", "thesis": old["thesis"], "title": "95%. 80%. 28%. Why 'autonomous' AI keeps failing",
             "promise": "Why do systems sold as autonomous keep failing to deliver?", "order_reason": "", "hero_figure": 0, "sections": secs, "sponsor_after": 4}
 
@@ -37,11 +36,36 @@ has(model.asked[0], "is not a scene", "not caused by", "spoken words", "visual f
 eq(len(model.asked), 1)                                                        # one attempt: nothing was sent back
 eq([s["name"] for s in p["sections"]][4], "The Regulatory Convergence")        # S-02: the sponsor "section" is gone
 eq(len(p["sections"]), 9); eq(p["sponsor_after"], 4)
-eq(p["sections"][7]["facts"], ["F036"]); assert {"A047", "A048"} <= set(p["sections"][7]["analysis"])   # X-01
+eq(p["sections"][7]["facts"], [])                                               # part 2 fills the scenes' facts
 eq(p["hooks"][1]["event_date"], "August 1, 2012")                               # X-02
 assert "F999" not in p["hooks"][1]["facts"] and "A076" not in p["hooks"][1]["facts"]
 has("\n".join(ctx["script_plan_flags"]), "section for the sponsor slot", "F999")
-eq(stage.pieces(ctx)[:3], ["plan", "scene-01", "scene-02"]); eq(len(stage.pieces(ctx)), 14)
+# ---- part 2: facts to scenes, in chunks that fit the window. The stand-in answers from the pilot's own scene lists (scene 5, the
+# sponsor "section", is gone, so the later scenes are one lower), and makes the mistakes Python settles: a scene that does not exist
+# (X-01), the same item twice, an analysis id filed as it should be.
+import re as _re
+pilot_scene = {}
+for s in pilot["sections"]:
+    for i in s["facts"] + s["analysis"]:
+        pilot_scene.setdefault(i, []).append(s["n"] if s["n"] < 5 else s["n"] - 1)
+def assign_answer(text):
+    ids = _re.findall(r"^([FA]\d+):", text.split("Items (id: statement):")[1], _re.M)
+    return {"assignments": [{"id": i, "scenes": pilot_scene.get(i, []) + ([99] if i == ids[0] else [])} for i in ids]}
+chunks = ctx["script_chunks"]
+assert len(chunks) >= 2 and all(len(c) <= steps.ASSIGN_CHUNK for c in chunks), len(chunks)
+eq(stage.pieces(ctx)[:3], ["plan", "assign-01", "assign-02"]); eq(len(stage.pieces(ctx)), 15 + len(chunks) - 1 + 0)
+mA = Model([assign_answer] * len(chunks))
+for k in range(1, len(chunks) + 1):
+    steps.assign(job, ctx, log, k)
+has(mA.asked[0], "Scenes:", "1. ", "Rules:", "Items (id: statement):")
+hasnt(mA.asked[0], "Thesis of the article")
+mA.done()
+mapped = {i for i in pilot_scene}
+got = {i for s in ctx["script_plan"]["sections"] for i in s["facts"] + s["analysis"]}
+eq(got, mapped)                                                                 # every item went to the scenes the stand-in named; scene 99 is gone
+assert "F036" in ctx["script_plan"]["sections"][7]["facts"] and {"A047", "A048"} <= set(ctx["script_plan"]["sections"][7]["analysis"])
+assert all(i.startswith("F") for s in ctx["script_plan"]["sections"] for i in s["facts"])
+eq(ctx["script_plan"]["sections"][0]["facts"], sorted(ctx["script_plan"]["sections"][0]["facts"]))
 
 # ---- a plan that must go back: the promise is the title, a chapter is missing a year
 bad = plan_answer("")
@@ -187,6 +211,7 @@ notes = []; steps.fix_plan(odd, {}, {}, notes, {1, 2})
 eq((odd["sections"][0]["figures"], odd["sections"][0]["shape"], odd["hero_figure"]), ([1], "data", 0)); has(" ".join(notes), "do not exist were dropped")
 # the scene writer is told the figures, the shape and the screen rules
 ctx_c["script_plan"]["sections"][0]["shape"] = "contrast"
+ctx_c["script_plan"]["sections"][0]["facts"] = ["F005", "F087"]; ctx_c["script_plan"]["sections"][0]["analysis"] = ["A001"]   # what part 2 would have given it
 m4 = Model([{"sentences": [
     {"text": "On August 1, 2012, Knight Capital Group experienced a software deployment error.", "facts": ["F087"], "analysis": [], "beat": "hook", "visual": V("the date", "event")},
     {"text": "Why do systems sold as autonomous keep failing to deliver?", "facts": [], "analysis": [], "beat": "promise", "visual": V("the question", "statement")},

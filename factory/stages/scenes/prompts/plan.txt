@@ -30,7 +30,7 @@ Plan:
   - words: its budget in spoken words (at least 60).
   - figures: the numbers of the article's figures this scene shows (a figure may appear in two scenes). Where a scene has no figure, its argument has to be shown another way: say which in shape.
   - shape: the form of the argument in this scene, one of: definition (a term and its parts), contrast (two things set against each other), cause_chain (this leads to that leads to that), sequence (events in time), escalation (levels or layers), exception (a rule and where it fails), analogy (one thing explained by another), objection (an objection and its answer), case_story (a case told as events), data (numbers carrying the point).
-  - facts and analysis: the ids it may use. Fact ids (F...) go only in facts, analysis ids (A...) only in analysis. Every fact a scene needs must be assigned to it; a fact may appear in more than one scene.
+  Do not list fact ids for the scenes: which facts each scene may use is settled in a second request. (A hook does list the fact ids it uses.)
 - order_reason: "" if the scenes follow the article's order; otherwise one sentence saying why not.
 - sponsor_after: the number of the scene after which the 60-second sponsor slot goes. The sponsor slot is a position between two scenes. It is not a scene: never add a scene for it. It must fall after the diagnosis, about 40 to 55 percent of the way through by words.
 
@@ -43,6 +43,3 @@ $cases
 
 Facts (id: statement):
 $facts
-
-Analysis, the author's own argument (id: statement [what it rests on]):
-$analysis

@@ -34,7 +34,7 @@ PLAN = {"type": "object", "required": ["hooks", "chosen_hook", "why", "thesis", 
         "properties": {"hooks": {"type": "array", "items": HOOK}, "chosen_hook": S, "why": S, "thesis": S, "title": T, "promise": T,
                        "order_reason": S, "hero_figure": {"type": "integer"},
                        "sections": {"type": "array", "items": {"type": "object",
-                                    "required": ["name", "chapter", "kind", "purpose", "words", "figures", "shape", "facts", "analysis"],
+                                    "required": ["name", "chapter", "kind", "purpose", "words", "figures", "shape"],
                                     "properties": {"name": S, "chapter": T,
                                                    "kind": {"type": "string", "enum": ["hook", "body", "case", "framework", "ending"]},
                                                    "purpose": S, "words": {"type": "integer"}, "figures": {"type": "array", "items": {"type": "integer"}},
@@ -51,6 +51,10 @@ EDITS = {"type": "object", "required": ["edits"], "properties": {"edits": {"type
     "type": "object", "required": ["sentence", "action", "text", "facts", "analysis", "visual", "reason"],
     "properties": {"sentence": S, "action": {"type": "string", "enum": ["replace", "delete"]}, "text": S,
                    "facts": IDS, "analysis": IDS, "visual": VISUAL, "reason": S}}}}}
+ASSIGN = {"type": "object", "required": ["assignments"], "properties": {"assignments": {"type": "array", "items": {
+    "type": "object", "required": ["id", "scenes"], "properties": {"id": S, "scenes": {"type": "array", "items": {"type": "integer"}}}}}}}
+ASSIGN_CHUNK = 100                 # facts and analysis items in one assignment request (the plan alone would not fit the window)
+FACT_CHARS = (160, 110, 80)        # how long a fact line in the plan request may be, tried in this order
 MIN_SECTION_WORDS = 40
 WORDS_PER_SENTENCE = 17
 
@@ -146,21 +150,26 @@ def fix_plan(p, facts, analysis, notes, figures=None):
 
 
 def plan(job, ctx, log):
+    """Part 1 of the plan: hooks, title, promise, hero figure and the scenes (name, chapter, kind, words, figures, shape). It reads the facts
+    (a hook and the title must stand on them) but not the analysis, and it does not say which facts each scene may use: that is part 2
+    (`assign`), in chunks, so the request fits the model's window whatever the size of the article."""
     ch = job.info["channel"]
     st, ing, inv = settings(ch), _ingest(ctx), _inventory(ctx)
     facts = {f["id"]: f for f in ing["facts"]}
     analysis = {a["id"]: a for a in ing["analysis"]}
     figures = {f["figure"] for f in inv["figures"]}
-    task = prompt("plan", words_min=st["words"][0], words_max=st["words"][1],
-                  headings=_headings_text(inv), figures=_figures_text(inv), signals=_signals_text(inv),
-                  thesis=ing.get("thesis") or "(not available)",
-                  cases="\n".join(f"- {c['name']} ({c['tag']})" for c in ing.get("cases", [])) or "(none listed)",
-                  facts="\n".join(f"{f['id']}: {_short(f['statement'])}" for f in ing["facts"]),
-                  analysis="\n".join(f"{a['id']}: {_short(a['statement'])} [{', '.join(a['uses'])}]" for a in ing["analysis"]))
-    approx = len(task + profile_text(ch)) / 3.2
-    if approx > config.NUM_CTX - 3500:
+    for chars in FACT_CHARS:
+        task = prompt("plan", words_min=st["words"][0], words_max=st["words"][1],
+                      headings=_headings_text(inv), figures=_figures_text(inv), signals=_signals_text(inv),
+                      thesis=ing.get("thesis") or "(not available)",
+                      cases="\n".join(f"- {c['name']} ({c['tag']})" for c in ing.get("cases", [])) or "(none listed)",
+                      facts="\n".join(f"{f['id']}: {_short(f['statement'], chars)}" for f in ing["facts"]))
+        approx = len(task + profile_text(ch)) / 3.2
+        if approx <= config.NUM_CTX - 3500:
+            break
+    else:
         raise StopRun(f"The plan request would be about {approx:,.0f} tokens, too close to the {config.NUM_CTX:,}-token "
-                      "window. Ingest found more facts than one request can hold; this needs a decision.")
+                      f"window even with the facts cut to {FACT_CHARS[-1]} characters. This needs a decision.")
     notes = []
 
     def fix(p):
@@ -213,24 +222,82 @@ def plan(job, ctx, log):
         if unassigned:                                            # visual first: nothing the article drew is left out
             out.append("every figure of the article must be assigned to a scene (the figures field); not assigned: " + ", ".join(map(str, unassigned)))
         out += rules.r001_unit_follows_claim(p["promise"] + " " + p["title"], p["title"])           # R-001
-        known = fact_numbers([facts[x] for s in secs for x in s["facts"] if x in facts] +
-                             [facts[x] for h in p["hooks"] for x in h["facts"] if x in facts])
+        known = fact_numbers(list(facts.values()))
         odd = [raw for n, raw in numbers_in(p["title"], raw=True) if round(n, 6) not in known]
         if odd:
-            out.append(f"the title states {', '.join(odd)}, which is not in the facts the plan uses")
+            out.append(f"the title states {', '.join(odd)}, which is not in the facts")
         return out
 
     answer, problems = call(ctx, "scenes-plan", task, PLAN, log, ch, num_predict=3800, check=check, fix=fix)
     if answer is None:
         raise StopRun("The scene plan failed after 3 attempts (" + "; ".join(problems[:3]) + "). Nothing was written.")
-    # S-13: the article's order of ideas, unless the plan says why not. Flagged, never retried.
-    firsts = [min(s["facts"] + s["analysis"], key=lambda x: (x[0] != "F", x)) for s in answer["sections"][1:-1] if s["facts"] + s["analysis"]]
-    f_firsts = [x for x in firsts if x[0] == "F"]
-    if f_firsts != sorted(f_firsts) and not answer["order_reason"].strip():
-        notes.append("the sections do not follow the article's order of ideas and the plan gives no reason: check the order")
+    for s in answer["sections"]:                                  # part 2 fills these
+        s["facts"], s["analysis"] = [], []
+    ids = [f["id"] for f in ing["facts"]] + [a["id"] for a in ing["analysis"]]
+    ctx["script_chunks"] = [ids[i:i + ASSIGN_CHUNK] for i in range(0, len(ids), ASSIGN_CHUNK)]
     ctx["script_plan"] = answer
     ctx["script_plan_flags"] = problems + notes
     ctx.data.setdefault("script_sections", {})
+
+
+def assign(job, ctx, log, k):
+    """Part 2 of the plan: which scenes may use each fact and analysis item. One chunk of items a request. The scenes' facts and analysis
+    lists are filled here; the last chunk also settles what the whole list shows (items left out, scenes with nothing, the order)."""
+    ch = job.info["channel"]
+    ing, p = _ingest(ctx), ctx["script_plan"]
+    items = {x["id"]: x["statement"] for x in ing["facts"] + ing["analysis"]}
+    chunk = ctx["script_chunks"][k - 1]
+    n_scenes = len(p["sections"])
+    task = prompt("assign", n=n_scenes,
+                  scenes="\n".join(f"{i}. {s['name']} ({s['kind']}, {s['shape'].replace('_', ' ')}): {_short(s['purpose'], 140)}"
+                                   for i, s in enumerate(p["sections"], 1)),
+                  items="\n".join(f"{i}: {_short(items[i], 200)}" for i in chunk))
+
+    def fix(ans):
+        seen = {}
+        for a in ans["assignments"]:
+            if a["id"] in chunk:
+                seen.setdefault(a["id"], [])
+                seen[a["id"]] += [x for x in a["scenes"] if 1 <= x <= n_scenes and x not in seen[a["id"]]]
+        ans["assignments"] = [{"id": i, "scenes": seen[i]} for i in chunk if i in seen]
+
+    def check(ans):
+        missing = [i for i in chunk if i not in {a["id"] for a in ans["assignments"]}]
+        return [f"every item must appear once in assignments (scenes may be empty when an item belongs to no scene); missing: {', '.join(missing[:8])}"] if missing else []
+
+    answer, problems = call(ctx, f"scenes-assign-{k:02d}", task, ASSIGN, log, ch, num_predict=3000, check=check, fix=fix)
+    if answer is None:
+        raise StopRun(f"Assigning facts to scenes failed after 3 attempts (chunk {k}: " + "; ".join(problems[:3]) + "). Nothing was written.")
+    for a in answer["assignments"]:
+        for n in a["scenes"]:
+            lst = p["sections"][n - 1]["facts" if a["id"].startswith("F") else "analysis"]
+            if a["id"] not in lst:
+                lst.append(a["id"])
+    if problems:
+        ctx["script_plan_flags"] = ctx["script_plan_flags"] + [f"Assignment chunk {k}: {x}" for x in problems]
+    if k == len(ctx["script_chunks"]):
+        _settle(ctx, ing, p)
+    ctx["script_plan"] = p
+
+
+def _settle(ctx, ing, p):
+    """After the last chunk: ids in order, items no scene uses, scenes left with nothing, and the article's order of ideas (S-13)."""
+    notes = []
+    for s in p["sections"]:
+        s["facts"], s["analysis"] = sorted(s["facts"]), sorted(s["analysis"])
+    used = {i for s in p["sections"] for i in s["facts"] + s["analysis"]} | {i for h in p["hooks"] for i in h["facts"]}
+    left = [x["id"] for x in ing["facts"] + ing["analysis"] if x["id"] not in used]
+    if left:
+        notes.append(f"{len(left)} of the article's {len(ing['facts']) + len(ing['analysis'])} facts and analysis points are in no scene: {', '.join(left[:10])}"
+                     + (" ..." if len(left) > 10 else ""))
+    for n, s in enumerate(p["sections"], 1):
+        if not s["facts"] and not s["analysis"]:
+            notes.append(f"scene {n} ({s['name']}) was given no facts and no analysis: check it before it is written")
+    firsts = [min(s["facts"] + s["analysis"], key=lambda x: (x[0] != "F", x)) for s in p["sections"][1:-1] if s["facts"] + s["analysis"]]
+    f_firsts = [x for x in firsts if x[0] == "F"]
+    if f_firsts != sorted(f_firsts) and not p["order_reason"].strip():
+        notes.append("the sections do not follow the article's order of ideas and the plan gives no reason: check the order")
+    ctx["script_plan_flags"] = ctx["script_plan_flags"] + notes
 
 
 def _checks_for(sec_kind, sentences, n, st):
