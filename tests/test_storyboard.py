@@ -70,7 +70,7 @@ assert f["3"]["sentences"][0].startswith("S04-") and f["3"]["seconds"] <= 60
 assert f["6"]["chart"] and "4" not in f                                           # the illustrative SHAP chart is left out
 has("\n".join(ctx["sb_figure_flags"]), "Figure 4 (a chart) is not in the video")
 eq(ctx["sb_diagrams"], ["1", "2", "3", "5"])
-eq(stage.pieces(ctx)[:7], ["menu", "figures", "diagram-1", "diagram-2", "diagram-3", "diagram-5", "beats-01"])
+eq(stage.pieces(ctx)[:7], ["menu", "figures", "diagram-1", "diagram-2", "diagram-3", "diagram-5", "beats-01"]); eq(stage.pieces(ctx)[-4:], ["lists", "clips", "report", "save"])
 
 # ---- the diagram request for Figure 3, with a first answer that invents parts and numbers
 s3 = f["3"]["sentences"]
@@ -203,10 +203,34 @@ eq([s for b in tl for s in b.get("sentences", [])], [r["id"] for r in voice["sen
 hasnt("\n".join(ctx["sb_flags"]), "Coverage")
 has("\n".join(ctx["sb_flags"]), "Figure 5 is shown as the article's own image, framed")
 steps.lists(job, ctx, log)
+# ---- Rev 8: R-002 for beats (a number is on screen only once it has been said in this scene, by the end of the beat)
+nb2 = B(["S10-01"], "number", "initiatives examined", "300")
+has("\n".join(steps.check_beat(nb2, menu, times, L(["S10-01"]), "", "")), "has not said yet (R-002)")                     # in the facts only: not enough
+eq([x for x in steps.check_beat(nb2, menu, times, L(["S10-01"]), "", "MIT examined 300 initiatives first.") if x.startswith("drop")], [])   # said earlier in the scene
+# ---- Rev 8: clips (a scene is one clip, or several when it runs longer than the limit)
+mk = lambda s, e, ids: {"beat": f"B{int(s):03d}", "template": "statement", "placed_by": "model", "start": float(s), "end": float(e), "sentences": ids, "title": "", "text": "x", "items": [], "facts": [], "analysis": []}
+g = [mk(0, 25, ["a"]), mk(25, 45, ["b"]), mk(45, 75, ["c"]), mk(75, 90, ["d"])]
+eq([[b["sentences"] for b in part] for part in steps.split_points(g, 60)], [[["a"], ["b"]], [["c"], ["d"]]])            # two clips of 45 s
+eq(len(steps.split_points(g, 100)), 1)                                                                                   # within the limit: one clip
+eq(len(steps.split_points([mk(0, 80, ["a"])], 60)), 1)                                                                   # one beat longer than the limit stays whole
+eq(len(steps.split_points([mk(0, 40, ["a"]), mk(40, 80, ["b"]), mk(80, 130, ["c"])], 60)), 3)
+steps.clips(job, ctx, log)
+cl = ctx["sb_clips"]
+scene_clips = [c for c in cl if c["template"] == "scene_clip"]
+model_beats = [b for b in tl if b["placed_by"] == "model"]
+eq([s["beat"] for c in scene_clips for s in c["steps"]], [b["beat"] for b in model_beats])                              # every beat is in one clip, in order
+eq([c["template"] for c in cl if c["template"] != "scene_clip"], [b["template"] for b in tl if b["placed_by"] != "model"])   # the cards stay
+for c in scene_clips:
+    assert c["steps"][0]["start"] == c["start"] and c["steps"][-1]["end"] == c["end"], c["beat"]
+    assert all(a["end"] == b["start"] for a, b in zip(c["steps"], c["steps"][1:])), c["beat"]                            # steps are contiguous
+    assert c["seconds"] <= ctx["sb_clip_limit"] + 0.5 or len(c["steps"]) == 1, (c["beat"], c["seconds"])
+eq(sum(c["seconds"] for c in scene_clips), round(sum(b["seconds"] for b in model_beats), 3))
+assert all(c["beat"].startswith("C") for c in scene_clips) and len({c["beat"] for c in cl}) == len(cl)
 steps.report(job, ctx, log)
 md = (ep / "storyboard.md").read_text()
-has(md, "share of planned beats", "figure_diagram", "redrawn as a staged diagram", "the article's image, framed", "stages: 3")
+has(md, "share of planned beats", "figure_diagram", "redrawn as a staged diagram", "the article's image, framed", "stages: 3", "Clips (what Visuals draws)", "scene clips")
 data = ld("storyboard.json")
 assert data["timeline"][-1]["template"] == "end_screen"
+assert data["clips"][-1]["template"] == "end_screen" and any(c["template"] == "scene_clip" for c in data["clips"]) and data["clip_max_s"] == 60.0
 model.done()
 print("storyboard: all tests pass")

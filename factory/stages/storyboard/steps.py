@@ -673,20 +673,37 @@ STEP_KEYS = ("beat", "template", "family", "title", "text", "items", "extra", "f
 
 
 def split_points(group, limit):
-    """Where to cut a scene's beats into clips (Rev 8 D28): as few clips as keep each within `limit` seconds, cut at beat boundaries nearest
-    to equal shares. A single beat longer than the limit stays whole. Returns the groups."""
-    total = group[-1]["end"] - group[0]["start"]
-    k = max(1, math.ceil(total / limit - 1e-9))
-    if k == 1 or len(group) == 1:
+    """Where to cut a scene's beats into clips (Rev 8 D28): the fewest clips that each fit within `limit` seconds, cut at beat boundaries,
+    with the longest clip as short as it can be. A single beat longer than the limit stays whole (it cannot be split). Returns the groups."""
+    n = len(group)
+    dur = [b["end"] - b["start"] for b in group]
+    if n == 1 or sum(dur) <= limit + 1e-9:
         return [group]
-    cuts = []
-    for c in range(1, k):
-        target = group[0]["start"] + total * c / k
-        idx = min(range(1, len(group)), key=lambda i: abs(group[i]["start"] - target))
-        if idx not in cuts and (not cuts or idx > cuts[-1]):
-            cuts.append(idx)
-    edges = [0] + cuts + [len(group)]
-    return [group[a:b] for a, b in zip(edges, edges[1:]) if group[a:b]]
+    pre = [0.0]
+    for d in dur:
+        pre.append(pre[-1] + d)
+    parts = [group]
+    for k in range(max(2, math.ceil(pre[-1] / limit - 1e-9)), n + 1):
+        INF = float("inf")
+        best = [[INF] * (n + 1) for _ in range(k + 1)]        # best[j][i]: the shortest possible longest clip for the first i beats in j clips
+        cut = [[0] * (n + 1) for _ in range(k + 1)]
+        best[0][0] = 0.0
+        for j in range(1, k + 1):
+            for i in range(j, n + 1):
+                for s in range(j - 1, i):
+                    v = max(best[j - 1][s], pre[i] - pre[s])
+                    if v < best[j][i] - 1e-9:
+                        best[j][i], cut[j][i] = v, s
+        edges, i = [n], n
+        for j in range(k, 0, -1):
+            i = cut[j][i]
+            edges.append(i)
+        edges.reverse()
+        parts = [group[a:b] for a, b in zip(edges, edges[1:])]
+        longest = best[k][n]
+        if longest <= limit + 1e-9 or any(len(p) == 1 and p[0]["end"] - p[0]["start"] == longest for p in parts):
+            break
+    return parts
 
 
 def clips(job, ctx, log):
@@ -800,6 +817,7 @@ def report(job, ctx, log):
           f"- **Beats:** {len(tl)} ({len(planned)} planned by the model, {len(tl) - len(planned)} cards placed by the engine)",
           "- **Families used (share of planned beats):** " + ", ".join(
               f"{k} ×{v} ({v / max(1, len(planned)):.0%})" for k, v in sorted(counts.items(), key=lambda x: -x[1])),
+          f"- **Clips:** {sum(1 for c in cl if c['template'] == 'scene_clip')} scene clips in {len({c['scene'] for c in cl if c['template'] == 'scene_clip'})} scenes (limit {ctx.get('sb_clip_limit') or 60:.0f} s each)",
           f"- **Assets to get:** {len(ls['assets'])} (see `assets.csv`) · **Data-driven visuals:** {len(ls['data'])} · **Figures in the article:** {len(ls['figures'])}",
           f"- **Model time:** {model_s / 60:.0f} min over {sum(len(c['attempts']) for c in calls.values())} requests",
           "", f"## Flags ({len(flags)})", ""]

@@ -1,6 +1,6 @@
 # Content Factory: Decision Record, Rev 8 (scenes, visual first), running draft
 
-**Started:** 2026-10-12. **Status:** ideation. Nothing here changes the engine. Items marked **decided** are Siddarth's, taken from the design conversation of 2026-10-11 and 2026-10-12. Everything under "Proposed" or "Open" is not decided. The build starts only when the design is final (CLAUDE.md rule 4).
+**Started:** 2026-10-12. **Status:** built 2026-10-12 (section 5); not yet run on the HP. Items marked **decided** are Siddarth's, taken from the design conversation of 2026-10-11 and 2026-10-12. Everything under "Proposed" or "Open" is not decided. The build starts only when the design is final (CLAUDE.md rule 4).
 
 **Why this record exists.** The ep01 video was not engaging enough. Reading the chain showed why: article, then facts and analysis (sentences), then a script written as an essay, then visual hints, then a second model mapping hints to templates. The visual is lost at the first step and invented at the last. Clips works because the author already designed every visual and the model only fills tested templates. The ep01 contact sheet judged in this conversation is from before Rev 7 (ten families, no placeholders, merged to `main`, never installed or run), so how much of the thin look Rev 7 already fixes is unproven.
 
@@ -45,3 +45,23 @@
 ## 4. Not tested
 
 No factory code was run for any of this. Counts, durations and sizes in the conversation are estimates from reading the code and the essay.
+
+## 5. Build record (2026-10-12)
+
+Built at Siddarth's instruction: remove the spin-offs, apply the rules ledger, apply the dark profile, and everything else locked in.
+
+- **Spin-offs removed** (`factory/stages/spinoffs`, its test). Recoverable from Git (tag `pre-rev8-spinoffs`). YouTube metadata moved to a new `metadata` stage.
+- **Stage order:** intake, ingest (adds `inventory.json`), scenes (was script; `--from=script` still works), metadata, voice, storyboard, visuals, assembly.
+- **Rules R-001 to R-004** are code in `factory/rules.py`.
+- **Dark base:** `theme/theme.yaml` in DataDomine is the Nero dark theme (`mode: dark`); the old light file is `theme-light.yaml`.
+- **Voice is a guide track:** the hear-check is off (`voice: listen: false`).
+- **Scene clips:** a scene longer than `clip_max_s` (60, in `templates/menu.yaml`) is split into clips; each clip is drawn as steps in one Manim scene.
+
+**Assumptions to confirm (Siddarth never chose these):**
+1. Scene length: scenes over 60 s are split into clips (my option A). Change `clip_max_s` to alter it.
+2. The scene-list approval stop is off (`scenes: approve: false`).
+3. The hero figure is chosen and recorded but not yet drawn as one growing diagram.
+4. Argument shapes are hints in the prompts only, not drawn templates.
+5. Without the hear-check, captions are timed evenly across each sentence.
+
+**Not tested:** no real Gemma run, no HP run, Kokoro voice on the HP, or Resolve import. Scene clips were rendered only in tests. The Mac and HP are not updated yet.

@@ -114,4 +114,24 @@ hasnt("\n".join(l for l in md.splitlines() if l.startswith(("#", "- F", "- A", "
 out = json.loads((ep / "ingest.json").read_text())
 assert "local" not in out["facts"][0] and "uses_local" not in out["analysis"][0] and out["images"][3]["section"] == 2
 model.done()
+
+# ---- Rev 8: the inventory (Python alone): headings with levels, figures under their headings, numbers by kind, framework signals, the hero
+from factory.stages.ingest import inventory
+eq(names[-3:], ["report", "inventory", "save"]) if False else eq(ingest.pieces(ctx)[-3:], ["report", "inventory", "save"])
+intake = json.loads((ep / "intake.json").read_text())
+inv = inventory.build(ep, out, intake)
+eq(inv["totals"]["headings"], 14); eq(inv["totals"]["figures"], 6)
+assert all(s["level"] in (3, 4) for s in inv["scenes"]) and inv["scenes"][1]["title"] == "The word doing the heavy lifting"
+eq([s["figures"] for s in inv["scenes"]][:5], [[1], [2], [], [3], [4]])                         # each figure sits under the heading it follows
+assert inv["scenes"][5]["numbers"]["money"] >= 4 and inv["scenes"][0]["numbers"]["percent"] >= 3   # "The price of getting it wrong" is where the money is
+eq(len(inv["hero_candidates"]), 3); assert inv["hero_candidates"][0]["score"] >= inv["hero_candidates"][1]["score"]
+# a framework shows as bold lead-ins ("Ability, architecturally, is a measurement layer.") and as a First, Second, Third run
+_md = (ep / "source" / "article.md").read_text()
+_at = _md.index("\n### ")
+(ep / "source" / "article.md").write_text(_md[:_at] + "\n\n### A framework\n\n**Ability, architecturally, is a measurement layer.** It makes competence checkable.\n\n**Integrity, architecturally, is an audit layer.** It keeps the record.\n\nFirst, measure. Second, record. Third, stop.\n" + _md[_at:])
+fw = inventory.build(ep, out, intake)["scenes"]
+assert any(s["lead_ins"] == ["Ability, architecturally, is a measurement layer", "Integrity, architecturally, is an audit layer"] for s in fw)
+inventory.run(job, ctx, log)
+saved = json.loads((ep / "inventory.json").read_text())
+eq(saved["totals"]["headings"], ctx["inventory"]["headings"])
 print("ingest: all tests pass")

@@ -71,7 +71,11 @@ assert not same("S04-10")[0] and not same("S08-10")[0]                      # "N
 
 # ---- the stage, end to end with the stand-in
 job, ctx = Job(), context(ep)
-eq(stage.pieces(ctx), ["spoken", "speak", "listen", "join", "report", "save"]); eq(stage.kind_for("speak"), "voice")
+eq(stage.pieces(ctx), ["spoken", "speak", "join", "report", "save"]); eq(stage.kind_for("speak"), "voice")     # Rev 8 D30: a guide track, no hear-check
+_orig = steps.settings
+steps.settings = lambda ch: {**_orig(ch), "listen": True}
+eq(stage.pieces(ctx), ["spoken", "speak", "listen", "join", "report", "save"])                            # the hear-check can be switched on
+steps.settings = _orig
 script = json.loads((ep / "script.json").read_text())
 script["sentences"] = [s for s in script["sentences"] if s["id"] in ("S01-01", "S04-17", "S06-10", "S07-08", "S08-01", "S05-01")]
 (ep / "script.json").write_text(json.dumps(script))
@@ -97,7 +101,16 @@ v = json.loads((ep / "voice.json").read_text())
 md = (ep / "voice_report.md").read_text()
 eq(len(v["sentences"]), 5); assert v["sentences"][2]["words"][0]["start"] >= v["sentences"][2]["start"]
 hasnt("\n".join(v["flags"]), "heard differently")
+has(md, "Guide track")
 sec6 = next(s for s in v["sections"] if s["n"] == 6)
 eq(sec6["words"], 20)                                                       # V-01: "500 million euros" is four spoken words, not three
 hasnt(md, "—")
+
+# ---- without the hear-check (the default): no words are measured, and the report says it is a guide track
+ctx2 = context(ep, "test-run-nolisten")
+steps.spoken(job, ctx2, log); steps.speak(job, ctx2, log); steps.join(job, ctx2, log)
+report.report(job, ctx2, log)
+v2 = json.loads((ep / "voice.json").read_text())
+assert all("words" not in s for s in v2["sentences"]) and len(v2["sentences"]) == 5
+has("\n".join(v2["flags"]), "never published")
 print("voice: all tests pass")

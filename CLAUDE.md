@@ -1,8 +1,8 @@
 # Content Factory (engine repo)
 
-One Substack article in; blog, posts, YouTube metadata, script, narration, storyboard, clips, rough cut and a DaVinci Resolve package out. Everything heavy runs on the HP (`ssh hp`); this Mac controls it and runs Resolve.
+One Substack article in; scenes (script), YouTube metadata, guide narration, storyboard, scene clips, rough cut and a DaVinci Resolve package out. Everything heavy runs on the HP (`ssh hp`); this Mac controls it and runs Resolve.
 
-**Before doing anything, read `docs/session-handoff-2026-10-06-build.md` and the files it lists.** The decision records are the specification. Where they disagree, the newest wins.
+**Before doing anything, read `docs/session-handoff-2026-10-06-build.md`, `docs/content-factory-decision-record-rev8-scenes.md`, `docs/rules-ledger.md` and the files they list.** (Spin-offs left the factory in Rev 8.) The decision records are the specification. Where they disagree, the newest wins.
 
 ## How to work with Siddarth
 

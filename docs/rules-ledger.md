@@ -24,7 +24,7 @@
 - **Rule:** the numbers shown with a claim must be in the unit the claim is about. A price, cost, bill, fine or budget is shown in money. A failure or a share of people is shown as a rate. A delay is shown as a duration.
 - **Check:** Python. If the promise or title contains a price word (price, cost, pay, paid, bill, budget, fine), every number shown with it, other than a year, must be an amount of money.
 - **Applies to:** the plan (title and promise), the script, the storyboard.
-- **Status:** prototyped (`docs/trial-runs/2026-10-12-architecture-of-trust/trial-code/rules_check.py`): fails the first title, passes the dollar titles and the no-number version. Not in the engine. Today's plan check only asks whether the title's numbers are in the facts, which is why this slipped through.
+- **Status:** built (`factory/rules.py`, `r001_unit_follows_claim`; checked in the Scenes plan and the Metadata titles; the model gets the reason once, then it is flagged).
 
 ### R-002 A number is shown only once it has been said
 
@@ -33,14 +33,14 @@
 - **Rule:** a number on screen must already have been spoken in the same scene, by the end of the sentence the step belongs to. **Exempt:** axis ticks, source lines, and the intro card and the thumbnail, which sit outside the narration.
 - **Check:** Python. Compare each step's numbers with the numbers in the narration so far. The storyboard prompt already says "only if the narrator says it in that beat or it is in the facts", but a plan-level item such as a title card bypasses it.
 - **Applies to:** every card and step inside the narration.
-- **Status:** prototyped (same file): fails the first scene 1 (66 and 46), passes the corrected one. The screen texts in the prototype were typed by hand; in the engine they would come from the storyboard data.
+- **Status:** built (`r002_unsaid_numbers`; Scenes hints, Storyboard beats and steps. A number not yet said is dropped from the screen by Python, never retried). Article figures keep their own numbers (they come from the docx via `figures.py`).
 
 ### R-003 A price is an absolute amount, not a percentage
 
 - **Raised:** 2026-10-12, Siddarth ("when the title describes price, it shouldn't be in percentages but in absolute values, because that's how people pay").
 - **Rule:** an amount of money is shown as an absolute figure with its currency sign and scale (for example $10 billion), never as a percentage of something, when it stands for a price or cost. A percentage may appear beside it as context, with its baseline.
 - **Check:** Python. R-001's test covers the title and promise. Screen text outside the title is not yet covered.
-- **Status:** recorded; the title case is prototyped under R-001.
+- **Status:** built (`r003_price_as_percent`; Storyboard flag).
 
 ## Candidates (waiting for Siddarth)
 
@@ -49,7 +49,7 @@
 - **Raised:** from the ep01 review and the trial. Siddarth agreed with the aim and asked for exceptions.
 - **Proposed rule:** a step whose screen only restates the narration is allowed only when it is an anchor on purpose: a chapter or title card, a quote read aloud, a big number, the end card. Anywhere else it is flagged.
 - **Check:** Python can flag a tone step in the Statement family whose text matches its sentence; whether the step is an anchor is marked in the scene list.
-- **Status:** candidate. The trial's scene 1 now ends on an anchor of this kind (the promise in words).
+- **Status:** built as a flag only (`r004_restates`, threshold 0.8 of the screen words in the sentence); nothing is dropped or retried. Waiting for Siddarth to confirm. The trial's scene 1 now ends on an anchor of this kind (the promise in words).
 
 ## Already enforced in the engine (seeded from reading the code, 2026-10-12)
 
