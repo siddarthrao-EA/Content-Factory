@@ -1,0 +1,43 @@
+# Content Factory: Decision Record, Rev 8 (scenes, visual first), running draft
+
+**Started:** 2026-10-12. **Status:** ideation. Nothing here changes the engine. Items marked **decided** are Siddarth's, taken from the design conversation of 2026-10-11 and 2026-10-12. Everything under "Proposed" or "Open" is not decided. The build starts only when the design is final (CLAUDE.md rule 4).
+
+**Why this record exists.** The ep01 video was not engaging enough. Reading the chain showed why: article, then facts and analysis (sentences), then a script written as an essay, then visual hints, then a second model mapping hints to templates. The visual is lost at the first step and invented at the last. Clips works because the author already designed every visual and the model only fills tested templates. The ep01 contact sheet judged in this conversation is from before Rev 7 (ten families, no placeholders, merged to `main`, never installed or run), so how much of the thin look Rev 7 already fixes is unproven.
+
+## 1. Decided
+
+| # | Decision |
+|---|---|
+| D26 | **Spin-offs leave the factory.** The blog, LinkedIn and X posts become their own solution. They are taken out of this engine. |
+| D27 | **Script and storyboard are rebuilt as one solution, visual first, narration second.** The order becomes: inventory of what the article can show, then a scene plan, then narration written to each scene, then how each scene builds. The current order (script, voice, storyboard timed from audio) is replaced. |
+| D28 | **The unit is the scene, not the sentence.** One scene per Heading 2 or 3 of the article, 20 to 60 seconds, built in stages while the narrator speaks. About 15 to 25 scenes for a long video. |
+| D29 | **Figures stay native to the docx.** Siddarth keeps the images as the docx holds them and does not supply external sources (SVG, CSV). The factory therefore reads chart images from pixels. |
+| D30 | **Synthetic voice stays, as a guide track only.** Siddarth records his own narration in Resolve and meets the clip timings there. The factory voice is never published. This avoids a synthetic voice in the brand. |
+| D31 | **One repo, separate pipelines with separate commands, sharing one core and one lock.** (Option B of the split options.) The one-lock, one-run hardware rule stays. |
+| D32 | **Dark base replaces the light base.** The dark variant ("Nero") of the Rev 7 theme is used, because the light red, steel and grey look was dull and the dark is closer to the website branding. This supersedes D8 and D9 (light base everywhere) and the light chrome cards of D23. |
+| D33 | **Episode choices for the Architecture of Trust, tried first:** hook with the Cruise event (1A); theory first, then the two cases (2A); scenes 3 to 6 kept as four separate scenes (3A), "let's see how this goes". The bookends (seven seconds, the 20-point gap) are agreed in principle and finalised when seen in practice. |
+| D34 | **Hero diagram idea and the open-loop idea are accepted.** One diagram grows through the video (for the Architecture of Trust, Figure 11, the three layers). The scene list marks it. How the factory proposes it: the figure whose caption best matches the essay's title and thesis, confirmed by Siddarth in one line. |
+| D35 | **Prose-heavy scenes use a toolkit, not free drawing.** The argument shape of a paragraph (about eight: definition, contrast, cause chain, sequence, escalation, exception, analogy, objection and answer) is named by the model and drawn by a designed template. The model never free-draws. Accepted for scenes 3 to 6 of the Architecture of Trust. |
+| D36 | **Business benchmarks (retention, sponsor rates, comparable channels) are for later strategy**, not for the build. Research notes were given in the conversation; none is a build input. |
+
+## 2. Proposed, not yet decided
+
+- **YouTube metadata** (titles, hook lines, tags, chapters, show-notes sources, today made by the Spin-offs stage in `spinoffs/meta.py`) belongs to the video pipeline, since a YouTube video needs it. Chapters would come from the scene list, with final times from the markers of Siddarth's own Resolve timeline.
+- **The scene list as a file Siddarth approves** before narration or drawing starts, one line per scene (scene, visual, density, who makes it).
+- **Beat roles:** anchor (screen and voice say the same on purpose: titles, quotes, big numbers), evidence, atmosphere. The ban applies only to accidental repetition.
+- **Series bible**, once per series, for the three roles, recurring motifs and hero conventions; the scene list is made per essay.
+- **Captions** timed from Siddarth's recorded voice (drop the audio on the HP, reuse the hear-check worker), because factory word timings will not match his voice.
+- **Voice stage simplified** for a guide track: drop the hear-check, the loudness work and the pronunciation list.
+
+## 3. Open
+
+- **The colour code** for ability, integrity and benevolence (the essay's Figures 10 to 12 use blue, amber and red). The theme has one red accent. The dark palette and its roles are also to be settled (the Rev 7 Nero values: background #0E0E10, surface #1A1A1D, ink #F3F1EC, text 2 #A4A7AD, line #2E2E33, accent red #D40000, red for text #FF3B30, data grey #6C6C76, data steel #8FA3B5; the website uses a bluer deep ink, #0D1117).
+- **Whether the palette itself is the dullness,** or the light base was. Dark alone may not change the red, steel and grey roles.
+- **Names** of the pipelines and commands.
+- **Where the old dark brand file** (`DataDomine/brand/datadomine_brand.py`, slate with #E3120B and cyan) and the intro template v3 stand against the theme.
+- **Native figures framed on a dark base:** the essay's figures are light-background PNGs.
+- **One item Siddarth left blank** in his message of 2026-10-12 (his point 5).
+
+## 4. Not tested
+
+No factory code was run for any of this. Counts, durations and sizes in the conversation are estimates from reading the code and the essay.
