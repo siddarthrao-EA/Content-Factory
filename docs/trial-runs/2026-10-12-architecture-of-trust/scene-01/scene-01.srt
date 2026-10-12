@@ -1,0 +1,37 @@
+1
+00:00:00,000 --> 00:00:07,248
+On October 2, 2023, a Cruise robotaxi in San
+Francisco failed to register a pedestrian pinned
+
+2
+00:00:07,248 --> 00:00:10,714
+beneath it, and dragged her roughly 20 feet.
+
+3
+00:00:11,064 --> 00:00:20,044
+Trust in a fully self-driving car among American
+drivers fell from 15 percent in 2022 to 9 percent in
+
+4
+00:00:20,044 --> 00:00:20,493
+2023.
+
+5
+00:00:20,843 --> 00:00:24,271
+The underlying technology had not changed in
+between.
+
+6
+00:00:24,621 --> 00:00:29,764
+The timing, and the industry's own statements, point
+to a single event.
+
+7
+00:00:30,114 --> 00:00:37,137
+This video establishes why trust in an autonomous
+system carries a price, whether or not anyone
+
+8
+00:00:37,137 --> 00:00:38,257
+budgets for it.
+
