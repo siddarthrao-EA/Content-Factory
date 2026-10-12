@@ -1,4 +1,4 @@
-Work only on the section titled: "$title" (from that heading up to the next heading).
+Work only on the section titled: "$title" (from that heading up to the next heading).$scope
 
 List every claim in that section, in order. Each claim is one of:
 - fact: one checkable claim about the world that a source could back: a number, a date, a named event, an attribution (who said, wrote or did what), a quotation, or what a named document or study states. Test: could a reader look it up somewhere other than this article? If yes, it is a fact. One fact per item: split a sentence that holds several facts into several items.

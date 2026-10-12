@@ -10,7 +10,7 @@ from ... import config
 from ...runner.core import StopRun
 from ..intake.common import blocks, clean_md
 from ...textfix import _ids_in
-from .common import article_prefix, ask, cut_quote, episode, prompt, sections
+from .common import CUT, article_prefix, ask, cut_quote, episode, prompt, sections
 
 S = {"type": "string"}
 SKELETON = {"type": "object", "required": ["thesis", "sections", "cases"], "properties": {
@@ -67,10 +67,70 @@ def skeleton(job, ctx, log):
     ctx["skeleton"] = answer
 
 
+SPLIT_WORDS = 550          # a section longer than this is asked for in two parts (Rev 8 speed work, 2026-10-13)
+MIN_PART_WORDS = 120       # a part this short is never split again
+TOKENS_PER_WORD = 6.5      # the most the answer needs for each word of the passage (measured on ep03: 3 to 6)
+
+
+def split_text(text):
+    """A passage in two halves at the paragraph break nearest the middle (by words), or the whole in a list if it has no break to use."""
+    paras = text.split("\n\n")
+    if len(paras) < 2:
+        return [text]
+    total, run, best = len(text.split()), 0, None
+    for i in range(1, len(paras)):
+        run += len(paras[i - 1].split())
+        if best is None or abs(run - total / 2) < abs(best[1] - total / 2):
+            best = (i, run)
+    return ["\n\n".join(paras[:best[0]]), "\n\n".join(paras[best[0]:])]
+
+
+def _scope(part):
+    w = part.split()
+    return (f' Within it, work only on the part that starts with the words "{" ".join(w[:8])}" and ends with the words '
+            f'"{" ".join(w[-8:])}". Ignore the rest of the section; the claims of the other parts are listed by other requests.')
+
+
+def _ask_claims(ctx, ep, sec, label, part, parts_of, log):
+    """One request for the claims of a passage of a section. Returns a list of claims, or None if it failed. If the answer runs to the
+    token limit the passage is split in two and each half is asked for on its own: asking the same question again costs the time of a whole
+    answer and meets the same limit."""
+    words = len(part.split())
+    cap = min(4096, int(words * TOKENS_PER_WORD) + 400)
+    whole = part == sec["text"]
+    answer = ask(ctx, label, prompt("claims", title=sec["title"], scope="" if whole else _scope(part)), CLAIMS, log,
+                 prefix=article_prefix(ep), num_predict=cap, stop_on_cutoff=words > MIN_PART_WORDS)
+    if answer is CUT:
+        halves = split_text(part)
+        if len(halves) < 2:                                                  # nothing to split at: one ordinary retry round
+            answer = ask(ctx, label + ".r", prompt("claims", title=sec["title"], scope="" if whole else _scope(part)), CLAIMS, log,
+                         prefix=article_prefix(ep), num_predict=4096)
+            return answer["claims"] if answer else None
+        out = []
+        for k, h in enumerate(halves, 1):
+            got = _ask_claims(ctx, ep, sec, f"{label}.{k}", h, parts_of, log)
+            if got is None:
+                ctx.data.setdefault("ingest_flags", {})[f"{label}.{k}"] = f"{label}.{k}: no usable answer for part {k} of the section."
+                continue
+            out += [{**c, "id": f"{k}.{c['id']}", "uses": [f"{k}.{u}" for u in c["uses"]]} for c in got]
+        return out
+    return answer["claims"] if answer else None
+
+
 def claims(job, ctx, log, n):
     ep = episode(ctx)
     sec = next(s for s in sections(ep) if s["n"] == n)
-    answer = ask(ctx, f"claims-{n:02d}", prompt("claims", title=sec["title"]), CLAIMS, log, prefix=article_prefix(ep))
+    parts = split_text(sec["text"]) if len(sec["text"].split()) > SPLIT_WORDS else [sec["text"]]
+    if len(parts) == 1:
+        got = _ask_claims(ctx, ep, sec, f"claims-{n:02d}", parts[0], 1, log)
+    else:
+        got = []
+        for k, part in enumerate(parts, 1):
+            part_claims = _ask_claims(ctx, ep, sec, f"claims-{n:02d}.{k}", part, len(parts), log)
+            if part_claims is None:
+                continue                                                     # `ask` has flagged it
+            got += [{**c, "id": f"{k}.{c['id']}", "uses": [f"{k}.{u}" for u in c["uses"]]} for c in part_claims]
+    answer = {"claims": got} if got is not None else None
     store = ctx.data.setdefault("sections_claims", {})
     # A piece that runs again replaces its own section's claims; ids are given out again at the end.
     facts = [f for f in ctx.data.get("facts", []) if f["section"] != n]

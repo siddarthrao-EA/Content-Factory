@@ -125,10 +125,15 @@ def article_prefix(ep: Path) -> str:
             "\n>>>\n\nAUTHOR'S NOTES (treat as sourced instructions and facts):\n<<<\n" + notes + "\n>>>\n\nTASK:\n")
 
 
-def ask(ctx, piece, task, schema, log, prefix="", images=None, keep_alive=None, num_predict=4096, check=None):
+CUT = "cut off"          # what `ask` returns, instead of an answer, when asked to stop on a cut-off answer
+
+
+def ask(ctx, piece, task, schema, log, prefix="", images=None, keep_alive=None, num_predict=4096, check=None, stop_on_cutoff=False):
     """One model job with up to MODEL_RETRIES retries. Returns the answer, or None if flagged.
 
     `check(answer)` may return a list of problems (e.g. wrong section titles); they count as a failure.
+    With `stop_on_cutoff`, an answer that ran to the token limit is not asked for again (the same request would most likely run on the same
+    way, and each try costs the time of the whole answer): the call returns CUT and the caller asks differently.
     """
     system = prompt("system")
     note = ""
@@ -150,6 +155,10 @@ def ask(ctx, piece, task, schema, log, prefix="", images=None, keep_alive=None, 
         except ollama.ModelError as e:
             stats_all.append(e.stats)
             reason = str(e)
+            if stop_on_cutoff and reason.startswith("the answer was cut off"):
+                log.warning("%s: %s; the caller will ask for a smaller piece", piece, reason)
+                _record(ctx, piece, stats_all, None)
+                return CUT
         log.warning("%s: attempt %d unusable: %s", piece, attempt, reason)
         note = f"\n\nYour previous answer could not be used because {reason}. Answer again, following the structure exactly."
     _record(ctx, piece, stats_all, reason)

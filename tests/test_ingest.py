@@ -41,6 +41,36 @@ model = Model([claims_answer(n) for n in range(1, 15)])
 for n in range(1, 15):
     model_steps.claims(job, ctx, log, n)
     assert "Facts already found" not in model.asked[-1] and "quote_start" in model.asked[-1]
+# ---- Rev 8 speed work: a long section is asked for in two parts, and an answer that runs to the limit is split, never asked again as it was
+from factory import ollama as _ol
+p1 = " ".join(f"word{i}" for i in range(320)); p2 = " ".join(f"term{i}" for i in range(320))
+eq(model_steps.split_text(p1 + "\n\n" + p2), [p1, p2]); eq(model_steps.split_text(p1), [p1])
+long_sec = {"n": 3, "title": "A long section", "text": p1 + "\n\n" + p2}
+_sections = model_steps.sections
+model_steps.sections = lambda ep_: [long_sec]
+def part_answer(first, last):
+    return {"claims": [{"id": "c1", "type": "fact", "fact_kind": "other", "statement": "A fact.", "quote_start": first, "quote_end": last, "uses": []},
+                       {"id": "c2", "type": "analysis", "fact_kind": "none", "statement": "A reading.", "quote_start": first, "quote_end": last, "uses": ["c1"]}]}
+ctx_s = context(ep, "test-run-split")
+mS = Model([part_answer("word10 word11 word12", "word14 word15 word16"), part_answer("term10 term11 term12", "term14 term15 term16")])
+model_steps.claims(job, ctx_s, log, 3)                                     # 640 words: two parts from the start
+eq(len(mS.asked), 2); has(mS.asked[0], "Within it, work only on the part that starts with the words \"word0 word1"); has(mS.asked[1], "term0 term1")
+eq(sorted(a["uses_local"] for a in ctx_s["analysis"]), [["1.c1"], ["2.c1"]]); eq(len(ctx_s["facts"]), 2)
+assert "claims-03.1" in ctx_s.data["model_calls"] and "claims-03.2" in ctx_s.data["model_calls"]
+mS.done()
+# an answer cut off at the limit: the passage is split and the halves asked for; the cut request is not repeated
+long_sec["text"] = " ".join(f"word{i}" for i in range(300)) + "\n\n" + " ".join(f"term{i}" for i in range(300)) + "\n\n" + " ".join(f"pearl{i}" for i in range(100))
+def cut(text):
+    raise _ol.ModelError("the answer was cut off at 4096 tokens", {"seconds": 1.0, "prompt_tokens": 100, "answer_tokens": 4096, "done_reason": "length"})
+ctx_t = context(ep, "test-run-cut")
+model_steps.SPLIT_WORDS = 10000                                            # not split at the start: only the cut-off splits it
+mT = Model([cut, part_answer("word10 word11 word12", "word14 word15 word16"), part_answer("term10 term11 term12", "pearl4 pearl5 pearl6")])
+model_steps.claims(job, ctx_t, log, 3)
+eq(len(mT.asked), 3); has(mT.asked[1], "starts with the words"); assert "starts with the words" not in mT.asked[0]
+eq(len(ctx_t["facts"]), 2); assert not ctx_t.data.get("ingest_flags"), ctx_t.data.get("ingest_flags")
+mT.done()
+model_steps.SPLIT_WORDS = 550; model_steps.sections = _sections
+
 # a claims piece that runs again replaces its own section's claims instead of doubling them
 model.answers = [claims_answer(2)]
 model_steps.claims(job, ctx, log, 2)

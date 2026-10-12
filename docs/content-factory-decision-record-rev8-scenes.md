@@ -74,3 +74,14 @@ Run 20261012-132230 on the Architecture of Trust finished Ingest (about 8 hours,
 - **Part 2 (`assign-NN`):** the facts and analysis points are given to the scenes in chunks of 100 items, one model request a chunk (about 3 for this article). Python drops scenes that do not exist, files ids in the right list and sorts them. After the last chunk it flags items no scene uses, scenes left with no facts, and an order of ideas that differs from the article's (S-13).
 - The scene-list file and the rest of the stage are unchanged. Resume with `factory start datadomine ep03 --from=scenes`; Ingest is kept.
 - **Not tested:** the two prompts on the real model. The request size of part 1 was measured on the real Ingest data; the size of part 2 was estimated (about 6,500 tokens a chunk).
+
+## 7. Speed: where the first run's 8.5 hours of Ingest went (2026-10-13; decided: do 1 now, test the smaller model after the run)
+
+Measured from ep03's `ingest.json`: 30,624 s of model time. Claims about 6 h, figures about 70 min, skeleton 35 min, links 35 min, consistency 10 min. The model writes about 1.4 tokens a second on the HP's processor; almost all of every piece is the answer being written, not the article being read.
+
+**Waste found:** claims-05 hit the 4,096-token limit twice (47 min each) and worked on the third try (26 min, 2,571 tokens for 614 words). The same request was repeated, which is the retry CLAUDE.md warns against. The cause of the runaway is not known (the cut answers were not kept).
+
+**Built (option 1):** a section over 550 words is asked for in two parts (halves at a paragraph break), each with its own token cap (6.5 tokens a word plus 400). An answer cut off at the limit is never asked for again as it was: the passage is split and each half asked for on its own (down to 120 words, then ordinary retries). A runaway now costs at most the time of a short answer. Ids of split parts are prefixed so analysis links stay inside a part; cross-part links are left to the `links` piece, as for cross-section links.
+**Trade-off:** a claim in the second half cannot rest on a fact of the first half inside the same section; the `links` piece covers it.
+**To do after the run (decided):** test a smaller Gemma on the HP for the mechanical steps (claims, links, figures) on a sample of two sections, and compare with the 26b output before anything changes. Not done: it needs the HP free.
+**Not tested:** against the real model.
