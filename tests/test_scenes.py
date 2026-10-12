@@ -1,11 +1,12 @@
-"""Script: the fix round on the pilot's material. The model is a scripted stand-in that makes the pilot's
-own mistakes, so the prompts themselves (S-08 to S-15) are proven only by the first real run."""
+"""Scenes (the Script stage, rebuilt in Rev 8): the fix round on the pilot's material, plus the inventory-driven plan (figures, shape, hero), the rules
+R-001 and R-002 and the scene list stop. The model is a scripted stand-in that makes the pilot's own mistakes, so the prompts themselves
+are proven only by the first real run."""
 import json
 from helpers import Job, Model, context, eq, has, hasnt, log, world
 
 ep = world()
-from factory.stages.script import common, report, steps
-from factory.stages import script as stage
+from factory.stages.scenes import common, report, steps
+from factory.stages import scenes as stage
 
 job, ctx = Job(), context(ep)
 pilot = json.loads((ep / "script.json").read_text())
@@ -24,15 +25,15 @@ def plan_answer(text):
     hooks[1]["facts"] = hooks[1]["facts"] + ["A076", "F999"]                  # an analysis id in facts, and an id that does not exist
     secs = [{"name": s["name"], "chapter": s["name"] if s["n"] != 10 else "What each role must decide", "kind": s["kind"], "purpose": "p",
              "words": {1: 150, 2: 250, 3: 250, 4: 250, 5: 0, 6: 200, 7: 150, 8: 150, 9: 150, 10: 100}[s["n"]],
-             "facts": list(s["facts"]), "analysis": list(s["analysis"])} for s in old["sections"]]
+             "figures": [], "shape": "data", "facts": list(s["facts"]), "analysis": list(s["analysis"])} for s in old["sections"]]
     secs[8]["facts"] = ["F036", "A047", "A048", "A047"]                       # X-01: the pilot's section 9 mistake
     return {"hooks": hooks, "chosen_hook": "hook_2", "why": "w", "thesis": old["thesis"], "title": "95%. 80%. 28%. Why 'autonomous' AI keeps failing",
-            "promise": "Why do systems sold as autonomous keep failing to deliver?", "order_reason": "", "sections": secs, "sponsor_after": 4}
+            "promise": "Why do systems sold as autonomous keep failing to deliver?", "order_reason": "", "hero_figure": 0, "sections": secs, "sponsor_after": 4}
 
 model = Model([plan_answer])
 steps.plan(job, ctx, log)
 p = ctx["script_plan"]
-has(model.asked[0], "is not a section", "not caused by", "spoken words")
+has(model.asked[0], "is not a scene", "not caused by", "spoken words", "visual first")
 eq(len(model.asked), 1)                                                        # one attempt: nothing was sent back
 eq([s["name"] for s in p["sections"]][4], "The Regulatory Convergence")        # S-02: the sponsor "section" is gone
 eq(len(p["sections"]), 9); eq(p["sponsor_after"], 4)
@@ -40,7 +41,7 @@ eq(p["sections"][7]["facts"], ["F036"]); assert {"A047", "A048"} <= set(p["secti
 eq(p["hooks"][1]["event_date"], "August 1, 2012")                               # X-02
 assert "F999" not in p["hooks"][1]["facts"] and "A076" not in p["hooks"][1]["facts"]
 has("\n".join(ctx["script_plan_flags"]), "section for the sponsor slot", "F999")
-eq(stage.pieces(ctx)[:3], ["plan", "section-01", "section-02"]); eq(len(stage.pieces(ctx)), 14)
+eq(stage.pieces(ctx)[:3], ["plan", "scene-01", "scene-02"]); eq(len(stage.pieces(ctx)), 14)
 
 # ---- a plan that must go back: the promise is the title, a chapter is missing a year
 bad = plan_answer("")
@@ -56,7 +57,7 @@ model = Model([])
 # ---- sections
 def sec(n, sentences):
     model.answers.append({"sentences": sentences})
-    steps.section(job, ctx, log, n)
+    steps.scene(job, ctx, log, n)
     return ctx["script_sections"][str(n)]
 
 words = lambda k: " ".join(["plain"] * k) + "."
@@ -74,7 +75,7 @@ has(t[3], "The judgement was not analysed, and 95 percent of pilots failed.")   
 eq(out["sentences"][1]["visual"]["what"], ""); has("\n".join(out["flags"]), "Python cleared the hint")   # S-04
 eq(out["sentences"][3]["facts"], ["F005"]); eq(out["sentences"][3]["analysis"], ["A001"])
 eq(out["problems"], []); eq(len(model.asked), 1)
-has(model.asked[0], "Begin with this event, told as action in a full sentence: In August 1, 2012,", "about 9 sentences", "Do not read out the title")
+has(model.asked[0], "Begin with this event, told as action in a full sentence: In August 1, 2012,", "about 9 sentences", "Do not read out the title", "Rules for the screen", "R-002" if False else "only after the narrator has said it")
 for n in range(2, 9):
     budget = p["sections"][n - 1]["words"]
     sec(n, [{"text": words(budget // 2), "facts": [], "analysis": [], "beat": "none", "visual": V()}] * 2)
@@ -98,7 +99,7 @@ hasnt(note, "440", "not given to this section")                              # S
 eq(out["problems"], []); eq(out["sentences"][-1]["text"], "That question has a practical answer. [NEXT EPISODE]")
 has(model.asked[-2], "F087:", "Reframe it")
 # the model leaves the marker out (the pilot's "The next chapter begins here."): Python adds it, no retry
-from factory.stages.script import steps as _steps
+from factory.stages.scenes import steps as _steps
 lines = [{"text": "A real closing line.", "beat": "none"}, {"text": "The next chapter begins here", "beat": "next_episode"}]
 _steps._put_marker_last(lines); eq(lines[-1]["text"], "The next chapter begins here. [NEXT EPISODE]")
 lines = [{"text": "Where next?", "beat": "next_episode"}]; _steps._put_marker_last(lines); eq(lines[0]["text"], "Where next? [NEXT EPISODE]")
@@ -145,8 +146,75 @@ steps.fix_plan(fp, {"F1": {"statement": "The authority fined the tax office in 2
 eq((fp["hooks"][0]["event_date"], fp["hooks"][0]["opening"]), ("2021", "In 2021, the authority fined the tax office.")); has(" ".join(notes), "more exact than the facts")
 # list numbering in a visual hint is not a figure (ep02: five hints for "1. Eliminate" ... "5. Redress" were cleared)
 _sent, _facts = {"text": "Eliminate the hazard first.", "visual": {"what": "1. Eliminate"}}, [{"statement": "Five levels of control exist.", "quote": ""}]
-eq(common.hint_numbers_ok(_sent, _facts), True)
+eq(common.hint_numbers_ok(_sent, "Eliminate the hazard first."), True)
 _sent["visual"]["what"] = "A bar of 73 percent"
-eq(common.hint_numbers_ok(_sent, _facts), False)                                  # a real stray number is still caught
+eq(common.hint_numbers_ok(_sent, "Eliminate the hazard first."), False)           # a real stray number is still caught
+eq(common.hint_numbers_ok(_sent, "Eliminate the hazard first. It cut 73 percent of cases."), True)   # R-002: said, so it may be shown
+eq(common.hint_numbers_ok({"text": "x", "visual": {"what": "5 levels"}}, "Five levels of control exist."), True)   # a number said as a word
 model.done()
-print("script: all tests pass")
+
+# ---- Rev 8: the plan reads the inventory (figures, shape, hero), R-001 for the title, the scene list file and the stop
+import factory.stages.ingest.inventory as inventory
+inv = {"scenes": [{"n": 1, "level": 3, "title": "Opening", "words": 300, "figures": [1, 2], "numbers": {"money": 0, "percent": 2, "year": 1, "other": 3},
+                   "quotes": [], "lead_ins": ["Ability, architecturally, is a measurement layer"], "ordinal_run": False}],
+       "figures": [{"figure": 1, "file": "a.png", "block": 3, "caption": "Figure 1. Use against trust.", "kind": "diagram", "summary": "A bar chart."},
+                   {"figure": 2, "file": "b.png", "block": 5, "caption": "Figure 2. Three layers.", "kind": "diagram", "summary": "Three stacked layers."}],
+       "hero_candidates": [{"figure": 2, "score": 5}], "totals": {}}
+(ep / "inventory.json").write_text(json.dumps(inv))
+ctx_c = context(ep, "test-run-c")
+first = plan_answer("")
+first["title"] = "66%. 46%. 9%. Why trust carries a price"; first["promise"] = "This video establishes why trust carries a price."
+first["hero_figure"] = 9                                              # no such figure: Python settles it, no retry for it
+for s in first["sections"]:
+    s["figures"] = [1, 7] if s["name"] == first["sections"][0]["name"] else []                # figure 7 does not exist; figure 2 is left out
+fixed = plan_answer("")
+fixed["title"] = "$440 million. Why trust carries a price"; fixed["promise"] = "This video establishes why trust carries a price."
+fixed["hero_figure"] = 2
+for k, s in enumerate(fixed["sections"]):
+    s["figures"] = [1, 2] if k == 0 else []
+    s["shape"] = "cause_chain" if k == 1 else "data"
+m3 = Model([first, fixed])
+steps.plan(job, ctx_c, log)
+has(m3.asked[0], "HEADINGS", "Figure 2 (diagram)", "bold lead-ins Ability, architecturally", "HERO CANDIDATES", "The unit follows the claim")
+has(m3.asked[1], "every figure of the article must be assigned to a scene", "not assigned: 2", 'is not an amount of money (R-001)')
+pc = ctx_c["script_plan"]
+eq(pc["hero_figure"], 2); eq(pc["sections"][0]["figures"], [1, 2]); eq(pc["sections"][1]["shape"], "cause_chain")
+m3.done()
+# a shape outside the list, and a hero figure that does not exist, are Python's to settle
+odd = {"hooks": [], "sections": [{"name": "s", "figures": [1, 5], "shape": "story", "facts": [], "analysis": [], "words": 90, "chapter": "c"}],
+       "sponsor_after": 1, "hero_figure": 5}
+notes = []; steps.fix_plan(odd, {}, {}, notes, {1, 2})
+eq((odd["sections"][0]["figures"], odd["sections"][0]["shape"], odd["hero_figure"]), ([1], "data", 0)); has(" ".join(notes), "do not exist were dropped")
+# the scene writer is told the figures, the shape and the screen rules
+ctx_c["script_plan"]["sections"][0]["shape"] = "contrast"
+m4 = Model([{"sentences": [
+    {"text": "On August 1, 2012, Knight Capital Group experienced a software deployment error.", "facts": ["F087"], "analysis": [], "beat": "hook", "visual": V("the date", "event")},
+    {"text": "Why do systems sold as autonomous keep failing to deliver?", "facts": [], "analysis": [], "beat": "promise", "visual": V("the question", "statement")},
+    {"text": "The judgment was not analyzed, and 95% of pilots failed. " + words(95), "facts": ["F005"], "analysis": ["A001"], "beat": "none", "visual": V("a bar of 95 percent")}]}])
+steps.scene(job, ctx_c, log, 1)
+has(m4.asked[0], "Figure 1 of the article is shown in this scene", "Figure 2 of the article is shown", "hero figure", "contrast (it draws best as: comparison)",
+    "The screen adds to the sentence")
+eq(ctx_c["script_sections"]["1"]["sentences"][2]["visual"]["what"], "a bar of 95 percent")      # R-002: said in the sentence itself, so it stays
+m4.done()
+# the report writes the scene list; the stop ends the run once and the resumed run goes on
+ctx_d = context(ep, "test-run-d")
+ctx_d["script_plan"] = ctx["script_plan"]; ctx_d["script_sections"] = ctx["script_sections"]
+report.report(job, ctx_d, log)
+txt = (ep / "scenes.txt").read_text()
+has(txt, "S01 |", "--- sponsor slot (60 s) ---", "shape | hero")
+(ep / "inventory.json").unlink()
+from factory.runner.core import StopRun
+eq(stage.pieces(ctx_d, "datadomine")[-1], "save")
+import factory.stages.scenes.common as _c
+_orig = _c.settings
+_c.settings = lambda ch: {**_orig(ch), "approve": True}
+import factory.stages.scenes as _s
+_s.settings = _c.settings
+eq(_s.pieces(ctx_d, "datadomine")[-1], "approve")
+try:
+    steps.approve(job, ctx_d, log); raise AssertionError("the stop did not stop")
+except StopRun as e:
+    has(str(e), "scene list is ready", "factory-hp resume test-run")
+steps.approve(job, ctx_d, log)                                                  # resumed: it goes on
+_c.settings = _orig; _s.settings = _orig
+print("scenes: all tests pass")

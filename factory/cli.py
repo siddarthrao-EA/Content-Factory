@@ -8,7 +8,7 @@
                                                   blog and description; works with --from as well)
   factory-hp start <channel> <epNN> --from=<stage>
                                                   rerun an existing episode from <stage> onward
-                                                  (ingest, script, spinoffs, voice, storyboard, visuals or assembly), reusing earlier stages' files
+                                                  (ingest, scenes, metadata, voice, storyboard, visuals or assembly), reusing earlier stages' files
   factory-hp status [--short] [run_id]            what's happening (short = "state|message")
   factory-hp resume <run_id>                      restart a stopped run; finished pieces are skipped
 """
@@ -27,7 +27,9 @@ from .runner.lock import is_busy
 from .stages.context import Context
 
 # The file each stage needs from the stage before it (for --from=<stage>).
-NEEDS = {"ingest": "intake.json", "script": "ingest.json", "spinoffs": "script.json", "voice": "script.json", "storyboard": "voice.json", "visuals": "storyboard.json", "assembly": "visuals.json"}
+NEEDS = {"ingest": "intake.json", "scenes": "ingest.json", "metadata": "script.json", "voice": "script.json", "storyboard": "voice.json",
+         "visuals": "storyboard.json", "assembly": "visuals.json"}
+ALIASES = {"script": "scenes"}                    # the old name of the stage still works
 
 BUILT_CHANNELS = {"test", "datadomine"}   # grows as channels are built
 
@@ -57,6 +59,7 @@ def cmd_start(channel, source, flags):
         print(f"Channel '{channel}' isn't built yet. Available now: {', '.join(sorted(BUILT_CHANNELS))}.")
         return 2
     start_from = next((f.split("=", 1)[1] for f in flags if f.startswith("--from=")), None)
+    start_from = ALIASES.get(start_from, start_from)
     url = next((f.split("=", 1)[1].strip() for f in flags if f.startswith("--url=")), None)
     unknown = [f for f in flags if f != "--replace" and not f.startswith(("--from=", "--url="))]
     if unknown:

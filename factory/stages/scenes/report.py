@@ -1,5 +1,5 @@
-"""Script outputs: script.json (pipeline: every sentence with its facts, analysis and visual intent)
-and script.md (Siddarth: hooks, sections with timings, inline flags, sponsor slot). Then saved to Git."""
+"""Scenes outputs: script.json (pipeline: every sentence with its facts, analysis and visual intent, and the scenes with their figures and
+shape), script.md (Siddarth: hooks, scenes with timings, inline flags, sponsor slot) and scenes.txt (the scene list, one line a scene). Then saved to Git."""
 import json
 from datetime import datetime
 from pathlib import Path
@@ -23,9 +23,9 @@ def report(job, ctx, log):
     sentences, words_before_sponsor = [], 0
     for n, (meta, sec) in enumerate(zip(p["sections"], secs), 1):
         for x in sec["problems"]:
-            flags.append(f"Section {n} ({meta['name']}): still failing a check after 3 attempts: {x}")
+            flags.append(f"Scene {n} ({meta['name']}): still failing a check after 3 attempts: {x}")
         for x in sec["flags"]:
-            flags.append(f"Section {n} ({meta['name']}): {x}")
+            flags.append(f"Scene {n} ({meta['name']}): {x}")
         w = words_of(sec["sentences"])
         if n <= p["sponsor_after"]:
             words_before_sponsor += w
@@ -40,12 +40,12 @@ def report(job, ctx, log):
         flags.append(f"The sponsor slot now falls {share:.0%} of the way through (target {lo:.0%} to {hi:.0%}).")
 
     data = {"episode_id": ctx["episode_id"], "run_id": job.run_id, "created": datetime.now().isoformat(timespec="seconds"),
-            "thesis": p["thesis"], "title": p.get("title", ""), "promise": p["promise"], "order_reason": p.get("order_reason", ""), "hooks": p["hooks"], "chosen_hook": p["chosen_hook"],
+            "thesis": p["thesis"], "title": p.get("title", ""), "promise": p["promise"], "hero_figure": p.get("hero_figure", 0), "order_reason": p.get("order_reason", ""), "hooks": p["hooks"], "chosen_hook": p["chosen_hook"],
             "why": p["why"], "sections": [{"n": i + 1, **{k: v for k, v in s.items() if k != "facts"},
                                            "facts": s["facts"]} for i, s in enumerate(p["sections"])],
             "sponsor_after": p["sponsor_after"], "sentences": sentences, "words": total,
             "minutes": round(total / st["wpm"], 1), "edits": ctx.get("script_edits", {}), "flags": flags,
-            "model_calls": {k: v for k, v in ctx.data.get("model_calls", {}).items() if k.startswith("script-")}}
+            "model_calls": {k: v for k, v in ctx.data.get("model_calls", {}).items() if k.startswith("scenes-")}}
     (ep / "script.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
     md = [f"# Script: {ctx['episode_id']}", "",
@@ -58,12 +58,13 @@ def report(job, ctx, log):
         chosen = " **(used)**" if h["id"] == p["chosen_hook"] else ""
         md.append(f"- **{h['id']}**{chosen}: {h.get('opening') or h['event_date'] + ': ' + h['event']} Consequence: {h['consequence']} "
                   f"Ruled out: {h['ruled_out']} Bridge: {h['bridge']}")
-    md += ["", f"Why {p['chosen_hook']}: {p['why']}", "", f"## Flags ({len(flags)})", ""]
+    md += ["", f"Why {p['chosen_hook']}: {p['why']}", ""]
+    md += [f"- **Hero figure:** {p.get('hero_figure') or 'none chosen'}", "", f"## Flags ({len(flags)})", ""]
     md += [f"- {x}" for x in flags] or ["- None"]
     for n, (meta, sec) in enumerate(zip(p["sections"], secs), 1):
         w = words_of(sec["sentences"])
         md += ["", f"## {n}. {meta['name']} (chapter: {meta.get('chapter', meta['name'])}; {w} words, ~{w / st['wpm'] * 60:.0f} s; budget {meta['words']})", "",
-               f"*{meta['purpose']}*", ""]
+               f"*{meta['purpose']}*  \nshape: {meta.get('shape', '')} · figures: {', '.join(map(str, meta.get('figures', []))) or 'none'}", ""]
         for s in [x for x in sentences if x["section"] == n]:
             tags = ", ".join(s["facts"] + s["analysis"]) or "no facts"
             v = s["visual"]
@@ -76,9 +77,19 @@ def report(job, ctx, log):
         md += ["## Editor suggestions not applied", ""]
         md += [f"- {e['sentence']}: {e['reason']} (rejected: {e['why']})" for e in data["edits"]["rejected"]]
     (ep / "script.md").write_text("\n".join(md) + "\n")
+    lines = [f"# Scene list: {ctx['episode_id']} (one line a scene; the narration is in script.md)", "",
+             "# n | scene | chapter | kind | words | seconds | figures | shape | hero"]
+    for n, (meta, sec) in enumerate(zip(p["sections"], secs), 1):
+        w = words_of(sec["sentences"])
+        figs = ", ".join(map(str, meta.get("figures", []))) or "-"
+        hero = "hero" if p.get("hero_figure") and p["hero_figure"] in meta.get("figures", []) else ""
+        lines.append(f"S{n:02d} | {meta['name']} | {meta.get('chapter', '')} | {meta['kind']} | {w} | {w / st['wpm'] * 60:.0f} | {figs} | {meta.get('shape', '')} | {hero}")
+        if n == p["sponsor_after"]:
+            lines.append("--- sponsor slot (60 s) ---")
+    (ep / "scenes.txt").write_text("\n".join(lines) + "\n")
 
     meta = read_yaml(ep / "metadata.yaml")
-    meta["stage"] = "script-done"
+    meta["stage"] = "scenes-done"
     meta["updated"] = data["created"]
     write_yaml(ep / "metadata.yaml", meta)
     ctx["script_counts"] = {"words": total, "minutes": data["minutes"], "flags": len(flags)}
@@ -87,7 +98,7 @@ def report(job, ctx, log):
 def save(job, ctx, log):
     repo = channel_repo(job.info["channel"])
     ep = Path(ctx["episode_dir"])
-    head = git_save(repo, ep.relative_to(repo).as_posix(), f"{ctx['episode_id']}: Script (run {job.run_id})", log)
+    head = git_save(repo, ep.relative_to(repo).as_posix(), f"{ctx['episode_id']}: Scenes (run {job.run_id})", log)
     c = ctx["script_counts"]
-    ctx["summary"] = (f"{ctx['episode_id']} Script done: {c['words']:,} words (~{c['minutes']} min), {c['flags']} flags. "
-                      f"Review: {ep.name}/script.md (saved to GitHub, {head})")
+    ctx["summary"] = (f"{ctx['episode_id']} Scenes done: {c['words']:,} words (~{c['minutes']} min), {c['flags']} flags. "
+                      f"Review: {ep.name}/scenes.txt and script.md (saved to GitHub, {head})")

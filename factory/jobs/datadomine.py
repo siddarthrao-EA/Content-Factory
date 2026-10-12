@@ -1,9 +1,19 @@
-"""DataDomine channel job (Rev 5). Phase 1: Intake, Ingest, Script, Spin-offs, Voice, Storyboard, Visuals, Assembly."""
+"""DataDomine channel job (Rev 8): Intake, Ingest, Scenes, Metadata, Voice (guide track), Storyboard, Visuals, Assembly.
+
+Spin-offs (blog and posts) are no longer part of this pipeline (Rev 8 D26). Pipelines are registered in factory/jobs/__init__.py
+and share one runner and one lock, so a second pipeline never runs at the same time as this one (D31)."""
 from ..runner.core import Job
-from ..stages import assembly, ingest, intake, script, spinoffs, storyboard, visuals, voice
+from ..stages import assembly, ingest, intake, metadata, scenes, storyboard, visuals, voice
 from ..stages.context import Context
 
-STAGES = {"ingest": ingest, "script": script, "spinoffs": spinoffs, "voice": voice, "storyboard": storyboard, "visuals": visuals, "assembly": assembly}
+STAGES = {"ingest": ingest, "scenes": scenes, "metadata": metadata, "voice": voice, "storyboard": storyboard, "visuals": visuals,
+          "assembly": assembly}
+ORDER = ["intake", "ingest", "scenes", "metadata", "voice", "storyboard", "visuals", "assembly"]
+ALIASES = {"script": "scenes"}                  # the old name of the stage still works with --from=
+
+
+def stage_name(name):
+    return ALIASES.get(name, name)
 
 
 class DataDomineJob(Job):
@@ -12,17 +22,17 @@ class DataDomineJob(Job):
 
     def pieces(self):
         ctx = Context(self.run_id)
-        order = ["intake", "ingest", "script", "spinoffs", "voice", "storyboard", "visuals", "assembly"]
-        first = order.index(self.info.get("from") or "intake")   # --from=<stage> skips earlier stages
+        first = ORDER.index(stage_name(self.info.get("from") or "intake"))        # --from=<stage> skips earlier stages
+        ch = self.info["channel"]
         lists = {"intake": [f"intake-{p}" for p in intake.PIECES],
                  "ingest": [f"ingest-{p}" for p in ingest.pieces(ctx)],
-                 "script": [f"script-{p}" for p in script.pieces(ctx)],
-                 "spinoffs": [f"spinoffs-{p}" for p in spinoffs.pieces(ctx, self.info["channel"])],
-                 "voice": [f"voice-{p}" for p in voice.pieces(ctx)],
+                 "scenes": [f"scenes-{p}" for p in scenes.pieces(ctx)],
+                 "metadata": [f"metadata-{p}" for p in metadata.pieces(ctx, ch)],
+                 "voice": [f"voice-{p}" for p in voice.pieces(ctx, ch)],
                  "storyboard": [f"storyboard-{p}" for p in storyboard.pieces(ctx)],
                  "visuals": [f"visuals-{p}" for p in visuals.pieces(ctx)],
                  "assembly": [f"assembly-{p}" for p in assembly.pieces(ctx)]}
-        return [p for stage in order[first:] for p in lists[stage]]
+        return [p for stage in ORDER[first:] for p in lists[stage]]
 
     def kind_for(self, piece):
         stage, step = piece.split("-", 1)

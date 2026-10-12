@@ -1,11 +1,10 @@
-"""YouTube metadata (Rev 5 §7.6): the model writes titles, hook lines and tags; Python builds the
-description: chapters from the script's sections, show-notes sources in order with links checked."""
+"""Metadata pieces: the model writes titles, hook lines and tags; Python builds chapters, sources and the description."""
 import requests
 
-from ...textfix import source_dashes
-from .blog import used_sources
+from ... import rules
+from ...textfix import numbers_in, source_dashes
 from .common import (SUBSTACK_URL, Rules, call, canonical_url, check_text, clean_item, episode, lines, linked, load, material,
-                     numbers_in, prompt, same_text, sentences)
+                     prompt, same_text, sentences, used_sources)
 
 S = {"type": "string"}
 IDS = {"type": "array", "items": S}
@@ -24,10 +23,10 @@ def _script_facts(script):
     return order
 
 
-def write(job, ctx, log):
+def titles(job, ctx, log):
     ch = job.info["channel"]
-    rules = Rules(ch)
-    st = rules.st
+    rl = Rules(ch)
+    st = rl.st
     facts, analysis, _ = material(ctx)
     script = load(ctx, "script.json")
     hook = next(h for h in script["hooks"] if h["id"] == script["chosen_hook"])
@@ -42,21 +41,21 @@ def write(job, ctx, log):
         for x in a["titles"] + a["hook_lines"]:
             clean_item(x)                               # ids out of the text, "95%", British spelling
             x["facts"] = [f for f in x["facts"] if f in facts]
-        # The model often writes the hook lines as one block. Python splits it by sentence, and keeps at most three
+        # The model often writes the hook lines as one block. Python splits it by sentence and keeps at most three
         # lines, so the count is never a reason to ask again (Rev 6.4).
-        lines = a["hook_lines"]
-        if len(lines) < 2:
-            split = [{"text": t, "facts": list(x["facts"])} for x in lines for t in sentences(x["text"])]
+        ls = a["hook_lines"]
+        if len(ls) < 2:
+            split = [{"text": t, "facts": list(x["facts"])} for x in ls for t in sentences(x["text"])]
             if len(split) >= 2:
-                lines = split
-        a["hook_lines"] = lines[:3]
+                ls = split
+        a["hook_lines"] = ls[:3]
 
     def check(a):
         out = []
-        # P-07: a real choice of titles, and never the profile's own example.
         for x in a["titles"]:
-            if any(same_text(x["text"], ex) for ex in rules.title_examples):
+            if any(same_text(x["text"], ex) for ex in rl.title_examples):
                 out.append(f'title "{x["text"][:50]}" is the example from the voice profile; write a new one')
+            out += rules.r001_unit_follows_claim(script["promise"] + " " + x["text"], x["text"])          # R-001, R-003
         stacks = [tuple(numbers_in(x["text"])) for x in a["titles"]]
         if len(a["titles"]) > 1 and len(set(stacks)) == 1:
             out.append("every title uses the same numbers; give titles with different numbers so there is a real choice")
@@ -68,7 +67,7 @@ def write(job, ctx, log):
             bad = [f for f in x["facts"] if f not in used]
             if bad:
                 out.append(f"it uses facts the video does not use: {', '.join(bad)}")
-            out += check_text(x["text"], linked(x, facts, analysis), rules, person="none")[0]
+            out += check_text(x["text"], linked(x, facts, analysis), rl)
         for x in a["titles"]:
             if len(x["text"]) > st["title_max_chars"]:
                 out.append(f'title "{x["text"][:40]}…" is {len(x["text"])} characters; the limit is {st["title_max_chars"]}')
@@ -78,8 +77,8 @@ def write(job, ctx, log):
             out.append(f"the tags are longer than {st['tags_max_chars']} characters in total")
         return out
 
-    answer, problems = call(ctx, "spinoffs-metadata", task, META, log, ch, num_predict=1500, check=check, fix=fix)
-    ctx["spin_meta"] = {"answer": answer or {"titles": [], "hook_lines": [], "tags": []}, "problems": problems}
+    answer, problems = call(ctx, "metadata-titles", task, META, log, ch, num_predict=1500, check=check, fix=fix)
+    ctx["meta_titles"] = {"answer": answer or {"titles": [], "hook_lines": [], "tags": []}, "problems": problems}
 
 
 def _stamp(seconds):
@@ -97,18 +96,18 @@ def _check_link(url, timeout):
 
 
 def build(job, ctx, log):
-    """Chapters at the script's pace (final times come from publish-prep) and the show-notes sources."""
+    """Chapters at the script's pace (final times come from Siddarth's own timeline) and the show-notes sources."""
     ch = job.info["channel"]
     st = Rules(ch).st
     facts, _, _ = material(ctx)
     script = load(ctx, "script.json")
-    m = ctx["spin_meta"]["answer"]
+    m = ctx["meta_titles"]["answer"]
 
     chapters, t = [], 0.0
     for sec in script["sections"]:
         length = sum(s["words"] for s in script["sentences"] if s["section"] == sec["n"]) / st["wpm"] * 60
-        if length > 0:                                   # a section with nothing said is not a chapter (P-08)
-            chapters.append({"time": _stamp(t), "name": sec.get("chapter") or sec["name"]})   # the viewer-facing name (S-15)
+        if length > 0:                                   # a scene with nothing said is not a chapter
+            chapters.append({"time": _stamp(t), "name": sec.get("chapter") or sec["name"]})
         t += length
         if sec["n"] == script["sponsor_after"]:
             t += 60
@@ -126,23 +125,20 @@ def build(job, ctx, log):
         text = s["text"]
         for u in s["urls"]:
             text = text.replace(u, "").strip()
-        d.append(f"{i}. {source_dashes(text)}{(' ' + s['urls'][0]) if s['urls'] else ''}{mark}")      # X-05
+        d.append(f"{i}. {source_dashes(text)}{(' ' + s['urls'][0]) if s['urls'] else ''}{mark}")
     d += ["", "CREDITS", "[CREDITS: filled at publish-prep from assets.csv]", "", "[SPONSOR: placeholder, removed if there is no sponsor]"]
-    folder = episode(ctx) / "spinoffs"
-    folder.mkdir(exist_ok=True)
-    (folder / "youtube_description.txt").write_text("\n".join(d) + "\n")
 
-    # P-09: a site that refuses automatic checks is not a problem with the source; say it once.
     blocked = [s for s in sources if s["link"].startswith("couldn't check")]
     flags = [f"Source {s['n']}: {s['link']}" for s in sources if s["link"] != "ok" and s not in blocked]
     if blocked:
         flags.append(f"{len(blocked)} source link(s) could not be checked automatically (the sites refuse automatic visits): "
                      f"sources {', '.join(str(s['n']) for s in blocked)}. Open each by hand once.")
     if url == SUBSTACK_URL:
-        flags.append("No canonical_url in the episode's metadata.yaml: the essay link is a placeholder everywhere.")
+        flags.append("No canonical_url in the episode's metadata.yaml: the essay link is a placeholder.")
     if len(chapters) < 3:
         flags.append("YouTube needs at least 3 chapters.")
     secs = [int(c["time"].split(":")[0]) * 60 + int(c["time"].split(":")[1]) for c in chapters]
     if any(b - a < 10 for a, b in zip(secs, secs[1:])):
         flags.append("A chapter is shorter than 10 seconds; YouTube ignores chapter lists like that.")
-    ctx["spin_meta"].update({"chapters": chapters, "sources": sources, "description": "\n".join(d), "flags": flags})
+    flags += [f"Title: {p}" for p in ctx["meta_titles"]["problems"]]
+    ctx["meta_titles"].update({"chapters": chapters, "sources": sources, "description": "\n".join(d), "flags": flags})

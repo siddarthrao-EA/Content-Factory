@@ -54,7 +54,7 @@ def report(job, ctx, log):
     if not j.get("two_pass"):
         flags.append("Loudness was levelled in one pass, not two (the measuring pass gave no reading).")
     if st["engine"] == "kokoro":
-        flags.append(f"Stand-in voice ({st['voice']}): this narration is for timing and review, not for publishing.")
+        flags.append(f"Guide track ({st['voice']}): this narration sets the clip timings and is never published; the real narration is recorded in Resolve.")
 
     created = datetime.now().isoformat(timespec="seconds")
     rel_media = (config.MEDIA_DIR / ch / ep.name / "voice").relative_to(config.FACTORY_HOME.parent).as_posix()

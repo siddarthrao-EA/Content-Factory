@@ -23,12 +23,17 @@ rc, out = start("datadomine", "ep01", "--from=script", "--url=not a link")
 eq(rc, 2); has(out, "--url must be a full web address")
 rc, out = start("datadomine", "ep01", "--from=script", "--colour=blue")
 eq(rc, 2); has(out, "--url=<address>")
-rc, out = start("datadomine", "ep01", "--from=script", "--url=https://datadomine.substack.com/p/an-autonomous-enterprise")
+rc, out = start("datadomine", "ep01", "--from=scenes", "--url=https://datadomine.substack.com/p/an-autonomous-enterprise")
 eq(rc, 0)
 meta = yaml.safe_load((ep / "metadata.yaml").read_text())
 eq(meta["canonical_url"], "https://datadomine.substack.com/p/an-autonomous-enterprise"); eq(meta["id"], "dd-ep01")
 run_id = re.search(r"RUN_ID=(\S+)", out).group(1)
 eq(state.load_job_info(run_id)["url"], meta["canonical_url"])
+eq(state.load_job_info(run_id)["from"], "scenes")
+rc, out = start("datadomine", "ep01", "--from=script")                       # the old stage name still works
+eq(rc, 0); eq(state.load_job_info(re.search(r"RUN_ID=(\S+)", out).group(1))["from"], "scenes")
+rc, out = start("datadomine", "ep01", "--from=spinoffs")                     # spin-offs left the factory
+eq(rc, 2); has(out, "--from must be one of")
 
 # a new episode: Intake writes the address into the metadata it creates
 from factory.stages.intake import episode as intake_episode
@@ -52,7 +57,7 @@ config.SIMULATE_FILE.unlink()
 
 # X-04: no em dash is left in the engine's code or prompts, except the four places that handle the article's own text
 root = Path(cli.__file__).parent
-allowed = {"textfix.py", "stages/ingest/common.py", "stages/script/common.py", "stages/storyboard/steps.py", "stages/storyboard/figures.py",
+allowed = {"textfix.py", "stages/ingest/common.py", "stages/scenes/common.py", "stages/storyboard/steps.py", "stages/storyboard/figures.py",
            "stages/assembly/steps.py"}
 left = [str(p.relative_to(root)) for p in list(root.rglob("*.py")) + list(root.rglob("*.txt")) + [root.parent / "bin" / "factory"]
         if "—" in p.read_text() and str(p.relative_to(root)) not in allowed]

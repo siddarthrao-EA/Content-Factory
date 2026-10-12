@@ -1,4 +1,8 @@
-"""Script pieces (Rev 5 §7.3; profile v1.1; fix round Rev 6.1 §4.3): plan -> section-NN -> editor -> apply.
+"""Scenes pieces (Rev 8: visual first; from the Script stage of Rev 5 §7.3 and the fix round Rev 6.1 §4.3): plan -> scene-NN -> editor -> apply.
+
+The planner reads the inventory (headings, figures, numbers, quotations, framework signals) before it plans: one scene per heading with text,
+the figures assigned to scenes, a hero figure, and the shape of each scene's argument. Each scene's narration is then written to its visuals,
+under the rules of the ledger (R-001 the unit follows the claim, R-002 a number is shown only once it has been said).
 
 Each section sees only the facts the plan gave it (decision A). Every sentence carries its fact and
 analysis ids (B) and a visual hint chosen from a fixed list (S-11). The editor proposes sentence edits;
@@ -9,7 +13,7 @@ import json
 import re
 from pathlib import Path
 
-from ... import config
+from ... import config, rules
 from ...runner.core import StopRun
 from ...textfix import british, fix_strings, given_dates
 from .common import (NEXT, ROLES, banned_from_profile, call, check_sentence, clean_narration, fact_numbers, hint_numbers_ok,
@@ -21,14 +25,20 @@ IDS = {"type": "array", "items": S}
 SHOWS = ["statement", "number", "event", "comparison", "chart", "process", "structure", "ranking", "evidence", "slot"]       # the ten visual families (Rev 7)
 HOOK = {"type": "object", "required": ["id", "event_date", "event", "opening", "consequence", "ruled_out", "bridge", "facts"],
         "properties": {"id": S, "event_date": S, "event": S, "opening": T, "consequence": S, "ruled_out": S, "bridge": S, "facts": IDS}}
-PLAN = {"type": "object", "required": ["hooks", "chosen_hook", "why", "thesis", "title", "promise", "sections", "order_reason", "sponsor_after"],
+SHAPES = ["definition", "contrast", "cause_chain", "sequence", "escalation", "exception", "analogy", "objection", "case_story", "data"]
+# The families that draw each shape best (a hint to the storyboard planner; the family menu stays the only authority).
+SHAPE_FAMILIES = {"definition": "statement, evidence or structure", "contrast": "comparison", "cause_chain": "process",
+                  "sequence": "event", "escalation": "ranking", "exception": "statement", "analogy": "comparison",
+                  "objection": "comparison or statement", "case_story": "event, number or evidence", "data": "chart or number"}
+PLAN = {"type": "object", "required": ["hooks", "chosen_hook", "why", "thesis", "title", "promise", "hero_figure", "sections", "order_reason", "sponsor_after"],
         "properties": {"hooks": {"type": "array", "items": HOOK}, "chosen_hook": S, "why": S, "thesis": S, "title": T, "promise": T,
-                       "order_reason": S,
+                       "order_reason": S, "hero_figure": {"type": "integer"},
                        "sections": {"type": "array", "items": {"type": "object",
-                                    "required": ["name", "chapter", "kind", "purpose", "words", "facts", "analysis"],
+                                    "required": ["name", "chapter", "kind", "purpose", "words", "figures", "shape", "facts", "analysis"],
                                     "properties": {"name": S, "chapter": T,
                                                    "kind": {"type": "string", "enum": ["hook", "body", "case", "framework", "ending"]},
-                                                   "purpose": S, "words": {"type": "integer"}, "facts": IDS, "analysis": IDS}}},
+                                                   "purpose": S, "words": {"type": "integer"}, "figures": {"type": "array", "items": {"type": "integer"}},
+                                                   "shape": {"type": "string", "enum": SHAPES}, "facts": IDS, "analysis": IDS}}},
                        "sponsor_after": {"type": "integer"}}}
 VISUAL = {"type": "object", "required": ["kind", "show", "what"],
           "properties": {"kind": {"type": "string", "enum": ["evidence", "tone"]}, "show": {"type": "string", "enum": SHOWS}, "what": S}}
@@ -49,12 +59,45 @@ def _ingest(ctx):
     return json.loads((Path(ctx["episode_dir"]) / "ingest.json").read_text())
 
 
+def _inventory(ctx):
+    """What Python found the article can show (Ingest's inventory piece); empty for an episode ingested before Rev 8."""
+    p = Path(ctx["episode_dir"]) / "inventory.json"
+    return json.loads(p.read_text()) if p.is_file() else {"scenes": [], "figures": [], "hero_candidates": [], "totals": {}}
+
+
+def _headings_text(inv):
+    out = []
+    for s in inv["scenes"]:
+        n = s["numbers"]
+        out.append(f"{s['n']}. [heading level {s['level']}] {s['title']} ({s['words']} words; figures: "
+                   f"{', '.join(map(str, s['figures'])) or 'none'}; numbers: {n['money']} money, {n['percent']} percent, {n['year']} years; "
+                   f"{len(s['quotes'])} quotations)")
+    return "\n".join(out) or "(not available: plan from the facts and the skeleton's sections)"
+
+
+def _figures_text(inv):
+    return "\n".join(f"- Figure {f['figure']} ({f['kind'] or 'image'}): {f['caption'][:150]}" + (f" Reading: {f['summary'][:200]}" if f["summary"] else "")
+                      for f in inv["figures"]) or "(none)"
+
+
+def _signals_text(inv):
+    lines = []
+    for s in inv["scenes"]:
+        if s["lead_ins"]:
+            lines.append(f"- Under \"{s['title'][:60]}\": bold lead-ins {'; '.join(s['lead_ins'][:4])} (a framework with named parts)")
+        if s["ordinal_run"]:
+            lines.append(f"- Under \"{s['title'][:60]}\": a First, Second, Third sequence (a framework or a method)")
+    hero = ", ".join(f"Figure {c['figure']} (score {c['score']})" for c in inv["hero_candidates"])
+    return ("FRAMEWORK SIGNALS FOUND IN THE TEXT:\n" + "\n".join(lines) if lines else "FRAMEWORK SIGNALS FOUND IN THE TEXT: none") + \
+        (f"\nHERO CANDIDATES (Python's guess; you decide): {hero}" if hero else "")
+
+
 def _short(text, n=160):
     t = " ".join(text.split())
     return t if len(t) <= n else t[:n - 1] + "…"
 
 
-def fix_plan(p, facts, analysis, notes):
+def fix_plan(p, facts, analysis, notes, figures=None):
     """What Python repairs in a plan before it is checked. `notes` collects what was changed, for the report."""
     fix_strings(p, british)
     # S-02: the sponsor slot is a position, not a section. Remove a section made for it and keep the position.
@@ -79,6 +122,18 @@ def fix_plan(p, facts, analysis, notes):
                 if fixed != h[key]:
                     notes.append(f"hook {h['id']}: the date in \"{h[key][:60]}\" was more exact than the facts; Python used the facts' own precision")
                     h[key] = fixed
+    # Figures that do not exist, and a shape outside the list, are Python's to settle (a retry could not do better).
+    if figures is not None:
+        for s in p["sections"]:
+            gone = [x for x in s.get("figures", []) if x not in figures]
+            s["figures"] = [x for x in s.get("figures", []) if x in figures]
+            if gone:
+                notes.append(f"figures that do not exist were dropped from \"{s['name']}\": {', '.join(map(str, gone))}")
+        if p.get("hero_figure") not in figures:
+            p["hero_figure"] = 0
+    for s in p["sections"]:
+        if s.get("shape") not in SHAPES:
+            s["shape"] = "data"
     # Ids that do not exist never reach a section; they are dropped, not sent back for a retry (X-01).
     for group in p["sections"] + p["hooks"]:
         for key, known in (("facts", facts), ("analysis", analysis)):
@@ -92,10 +147,12 @@ def fix_plan(p, facts, analysis, notes):
 
 def plan(job, ctx, log):
     ch = job.info["channel"]
-    st, ing = settings(ch), _ingest(ctx)
+    st, ing, inv = settings(ch), _ingest(ctx), _inventory(ctx)
     facts = {f["id"]: f for f in ing["facts"]}
     analysis = {a["id"]: a for a in ing["analysis"]}
+    figures = {f["figure"] for f in inv["figures"]}
     task = prompt("plan", words_min=st["words"][0], words_max=st["words"][1],
+                  headings=_headings_text(inv), figures=_figures_text(inv), signals=_signals_text(inv),
                   thesis=ing.get("thesis") or "(not available)",
                   cases="\n".join(f"- {c['name']} ({c['tag']})" for c in ing.get("cases", [])) or "(none listed)",
                   facts="\n".join(f"{f['id']}: {_short(f['statement'])}" for f in ing["facts"]),
@@ -108,7 +165,7 @@ def plan(job, ctx, log):
 
     def fix(p):
         notes.clear()
-        fix_plan(p, facts, analysis, notes)
+        fix_plan(p, facts, analysis, notes, figures)
 
     def check(p):
         out = []
@@ -152,6 +209,10 @@ def plan(job, ctx, log):
         if " ".join(p["promise"].lower().split()).strip(" .?") == " ".join(p["title"].lower().split()).strip(" .?") \
                 or len(numbers_in(p["promise"])) > 1:
             out.append("the promise must be one plain spoken sentence, not the title and not a stack of numbers")
+        unassigned = sorted(f for f in figures if not any(f in s["figures"] for s in secs))
+        if unassigned:                                            # visual first: nothing the article drew is left out
+            out.append("every figure of the article must be assigned to a scene (the figures field); not assigned: " + ", ".join(map(str, unassigned)))
+        out += rules.r001_unit_follows_claim(p["promise"] + " " + p["title"], p["title"])           # R-001
         known = fact_numbers([facts[x] for s in secs for x in s["facts"] if x in facts] +
                              [facts[x] for h in p["hooks"] for x in h["facts"] if x in facts])
         odd = [raw for n, raw in numbers_in(p["title"], raw=True) if round(n, 6) not in known]
@@ -159,9 +220,9 @@ def plan(job, ctx, log):
             out.append(f"the title states {', '.join(odd)}, which is not in the facts the plan uses")
         return out
 
-    answer, problems = call(ctx, "script-plan", task, PLAN, log, ch, num_predict=3800, check=check, fix=fix)
+    answer, problems = call(ctx, "scenes-plan", task, PLAN, log, ch, num_predict=3800, check=check, fix=fix)
     if answer is None:
-        raise StopRun("The script plan failed after 3 attempts (" + "; ".join(problems[:3]) + "). Nothing was written.")
+        raise StopRun("The scene plan failed after 3 attempts (" + "; ".join(problems[:3]) + "). Nothing was written.")
     # S-13: the article's order of ideas, unless the plan says why not. Flagged, never retried.
     firsts = [min(s["facts"] + s["analysis"], key=lambda x: (x[0] != "F", x)) for s in answer["sections"][1:-1] if s["facts"] + s["analysis"]]
     f_firsts = [x for x in firsts if x[0] == "F"]
@@ -213,7 +274,7 @@ def _put_marker_last(sentences):
         last["text"] = f"{body if body[-1] in '.?:' else body.rstrip(',;') + '.'} {NEXT}"
 
 
-def section(job, ctx, log, n):
+def scene(job, ctx, log, n):
     ch = job.info["channel"]
     st, ing, p = settings(ch), _ingest(ctx), ctx["script_plan"]
     facts = {f["id"]: f for f in ing["facts"]}
@@ -240,13 +301,26 @@ def section(job, ctx, log, n):
                    "in a question mark.\n"
                    f"- The last sentence (beat \"next_episode\") is complete on its own and is followed by exactly {NEXT}, standing alone "
                    f"after the full stop. Do not say what the next episode covers: the placeholder is replaced by its title later.\n")
-    task = prompt("section", n=n, thesis=p["thesis"], promise=p["promise"], hook=opening,
+    inv = _inventory(ctx)
+    fig_by_n = {f["figure"]: f for f in inv["figures"]}
+    shape = sec.get("shape") or "data"
+    visuals = ""
+    for f in sec.get("figures", []):
+        info = fig_by_n.get(f, {})
+        visuals += (f"- Figure {f} of the article is shown in this scene: {info.get('caption', '')[:160]}"
+                    + (f" It shows: {info['summary'][:200]}" if info.get("summary") else "") + " Say every number it shows that you want on screen.\n")
+    if p.get("hero_figure") and p["hero_figure"] in sec.get("figures", []):
+        visuals += f"- Figure {p['hero_figure']} is the video's hero figure: this is a scene that builds it.\n"
+    if not sec.get("figures"):
+        visuals += "- The article has no figure here. Show the argument as a " + shape.replace("_", " ") + f" ({SHAPE_FAMILIES[shape]}).\n"
+    task = prompt("scene", n=n, thesis=p["thesis"], promise=p["promise"], hook=opening,
                   outline="; ".join(f"{i + 1}. {s['name']}" for i, s in enumerate(p["sections"])),
+                  shape=f"{shape.replace('_', ' ')} (it draws best as: {SHAPE_FAMILIES[shape]})", visuals=visuals,
                   name=sec["name"], kind=sec["kind"], purpose=sec["purpose"], words=sec["words"],
                   sentences=max(2, round(sec["words"] / WORDS_PER_SENTENCE)), special=special,
                   facts="\n".join(f"{i}: {_short(facts[i]['statement'], 220)}" for i in sorted(allowed_f) if i in facts) or "(none)",
                   analysis="\n".join(f"{i}: {_short(analysis[i]['statement'], 220)}" for i in sorted(allowed_a) if i in analysis) or "(none)",
-                  previous=" ".join(s["text"] for s in prev[-2:]) or "(this is the first section)")
+                  previous=" ".join(s["text"] for s in prev[-2:]) or "(this is the first scene)")
     banned = banned_from_profile(profile_text(ch))
     cleared = []
 
@@ -255,7 +329,7 @@ def section(job, ctx, log, n):
 
     def fix(ans):
         cleared.clear()
-        kept = []
+        kept, said = [], ""
         for s in ans["sentences"]:
             s["text"], ids = clean_narration(s["text"])
             s["text"] = given_dates(s["text"], support_text(linked(s)))      # no day or month the facts do not give
@@ -266,8 +340,9 @@ def section(job, ctx, log, n):
             s["visual"]["what"] = british(s["visual"]["what"])
             if not re.search(r"[A-Za-z0-9]", s["text"].replace(NEXT, "")) and s["beat"] != "next_episode":
                 continue                                              # nothing left to say (for example "[SPONSOR SLOT]")
-            if not hint_numbers_ok(s, linked(s)):                     # S-04
-                cleared.append(f'the visual hint "{s["visual"]["what"][:60]}" named a number that is not in the sentence\'s facts; Python cleared the hint')
+            said = f"{said} {s['text']}".strip()
+            if not hint_numbers_ok(s, said):                          # R-002: a number is shown only once it has been said
+                cleared.append(f'the visual hint "{s["visual"]["what"][:60]}" named a number the narrator has not said yet (R-002); Python cleared the hint')
                 s["visual"]["what"] = ""
             kept.append(s)
         ans["sentences"] = kept
@@ -286,7 +361,7 @@ def section(job, ctx, log, n):
                        f"about {count} sentences (within {tol:.0%})")
         return out + _checks_for(sec["kind"], ans["sentences"], n, st)
 
-    answer, problems = call(ctx, f"script-section-{n:02d}", task, SECTION, log, ch, num_predict=2500, check=check, fix=fix)
+    answer, problems = call(ctx, f"scenes-scene-{n:02d}", task, SECTION, log, ch, num_predict=2500, check=check, fix=fix)
     if answer is None:
         answer, problems = {"sentences": []}, problems
     flags = list(cleared)
@@ -308,7 +383,7 @@ def editor(job, ctx, log):
     ch = job.info["channel"]
     draft = "\n".join(f"{sid} | {k} | {s['text']} | {', '.join(s['facts']) or '-'} | {', '.join(s['analysis']) or '-'}"
                       for sid, k, s in _draft(ctx))
-    answer, problems = call(ctx, "script-editor", prompt("editor", draft=draft), EDITS, log, ch, num_predict=2500)
+    answer, problems = call(ctx, "scenes-editor", prompt("editor", draft=draft), EDITS, log, ch, num_predict=2500)
     ctx["script_edits_proposed"] = (answer or {}).get("edits", [])
 
 
@@ -356,10 +431,10 @@ def apply(job, ctx, log):
         if problems:
             rejected.append({**e, "why": "; ".join(problems[:3])})
             continue
-        linked = [facts[f] for f in new["facts"] if f in facts] + [analysis[a] for a in new["analysis"] if a in analysis]
-        if not hint_numbers_ok(new, linked):
+        said = " ".join([x["text"] for x in sec["sentences"][:i]] + [new["text"]])
+        if not hint_numbers_ok(new, said):
             new["visual"]["what"] = ""
-            flags.append(f"{key}: the editor's visual hint named a number that is not in the sentence's facts; Python cleared the hint")
+            flags.append(f"{key}: the editor's visual hint named a number the narrator has not said yet (R-002); Python cleared the hint")
         sec["sentences"][i] = new
         sec["flags"] += flags
         accepted.append({**e, "old": old["text"]})
@@ -367,3 +442,16 @@ def apply(job, ctx, log):
         del ctx["script_sections"][str(k)]["sentences"][i]
     ctx["script_edits"] = {"accepted": accepted, "rejected": rejected}
     log.info("Editor: %d edits applied, %d rejected", len(accepted), len(rejected))
+
+
+def approve(job, ctx, log):
+    """The scene list stop (off by default). The first time this piece runs it ends the run with a plain message; resuming the run
+    is the approval. Whatever Siddarth changed in script.json meanwhile is what the next stages use."""
+    if ctx.get("scenes_gate_open"):
+        log.info("Scene list approved by resuming the run")
+        return
+    ctx["scenes_gate_open"] = True
+    ctx.save()
+    ep = Path(ctx["episode_dir"])
+    raise StopRun(f"The scene list is ready for your review: {ep.name}/scenes.txt and script.md (saved to GitHub). "
+                  f"Resume with `factory-hp resume {job.run_id}` to go on to Metadata and Voice.")

@@ -7,7 +7,8 @@ Group the section's sentences into beats. A beat is one or more consecutive sent
 - Do not use the same family more than $max_row times in a row, and do not lean on one family for the whole section.
 - Prefer evidence the viewer can check (a number, a dated event, a chart, a diagram, a quotation) over words on a card.
 - The hint beside each sentence is the scriptwriter's wish: a kind of visual and what it shows. Follow its meaning. Every sentence can be shown by some family: use statement for a claim, slot for a person or place, and plan from what the sentence itself says.
-- A number may go on screen only if the narrator says it in that beat or it is in the facts below. A change needs a baseline and a period ("on 2024").
+- A number may go on screen only after the narrator has said it: in this beat or in an earlier sentence of this scene (rule R-002). A number that is only in the facts below may not be shown. A change needs a baseline and a period ("on 2024").
+- A price, a cost, a fine or a bill is shown as an amount of money with its currency sign and scale, never as a percentage of something (R-003).
 - A chart needs a number from the facts in every item, all in one unit. An event sequence needs a date from the facts in every item.
 - evidence shows only the quotations listed below, copied word for word.
 
@@ -17,6 +18,8 @@ For each beat:
 - title, text, items: the content, in the format the menu gives for that family. Leave unused parts empty ("" or []).
 
 Also give music_mood: one short phrase for the feel of this section.
+
+This scene's argument has the shape "$shape"; that shape draws best as: $families (a hint for choosing; the menu above is the only authority).
 
 The article's figures:
 $figures

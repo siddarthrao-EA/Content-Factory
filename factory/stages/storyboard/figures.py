@@ -10,7 +10,7 @@ import re
 
 from ...textfix import british, fix_strings
 from ..ingest.common import section_of_block
-from ..script.common import fact_numbers, numbers_in
+from ...textfix import fact_numbers, numbers_in
 
 STOP = set("the a an and or of to in on for with by at from as is are was were be been that this these those it its not no "
            "which who what when where how than then so such can may must will would should into over under per via about "

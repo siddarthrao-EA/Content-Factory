@@ -1,7 +1,6 @@
-"""Shared helpers for Spin-offs: settings, the episode's files, model calls, and the text checks.
+"""Shared helpers for the Metadata stage: settings, the episode's files, model calls and the text checks.
 
-The checks are Script's (numbers traced to tagged facts, British spelling, no dashes, banned list
-read from voice.md) with one difference: blog and posts may say "you" but never have a speaker.
+Ported from the Spin-offs stage when that stage left the factory (Rev 8 D26): YouTube metadata belongs to the video.
 """
 import json
 import re
@@ -9,36 +8,20 @@ import string
 from pathlib import Path
 
 from ... import config, ollama
-from ...textfix import a_an, british, british_problems, percent_style, strip_id_marks, tidy_all
+from ...textfix import a_an, british, british_problems, fact_numbers, numbers_in, percent_style, strip_id_marks, tidy_all
 from ..intake.common import channel_settings, read_yaml
-from ..script.common import (DASHES, PATTERNS, PERSON, banned_from_profile, fact_numbers, numbers_in, prefix,
-                             profile_text)
+from ..scenes.common import DASHES, PATTERNS, PERSON, banned_from_profile, prefix, profile_text
 
 PROMPTS = Path(__file__).parent / "prompts"
-VIDEO_URL = "[VIDEO URL]"
 SUBSTACK_URL = "[SUBSTACK URL]"
-SPEAKER = re.compile(r"\b(I|me|my|mine|[Ww]e|us|[Oo]ur|ours)\b")
 URL = re.compile(r"https?://|www\.", re.I)
 
-DEFAULTS = {
-    "ideas": 8, "posts_per_platform": 4, "idea_overlap": 0.5,
-    "linkedin_words": [120, 200], "linkedin_video_words": [60, 150],
-    "linkedin_link": "end",                       # end | first_comment
-    "link_line": "The full essay: {url}", "video_link_line": "The full video: {url}",
-    "x_max_chars": 280, "x_link_chars": 24,       # voice.md: 280 including the link (23 on X, plus a space)
-    "hashtags": False,
-    "blog_words": [800, 1200], "blog_tag": "Architecture", "blog_tolerance": 0.25, "read_wpm": 230,
-    "blog_paragraph_words": 65, "blog_paragraph_sentences": [2, 4],      # P-03, P-04
-    "blog_section_facts": 6, "blog_section_analysis": 4,                  # P-03: the cap per section
-    "full_essay_line": "This is a shorter version of the full essay.", "full_essay_link": "Read the full essay",
-    "titles": [3, 5], "title_max_chars": 99, "tags": [8, 15], "tags_max_chars": 500,
-    "link_check_timeout_s": 15,
-}
+DEFAULTS = {"titles": [3, 5], "title_max_chars": 99, "tags": [8, 15], "tags_max_chars": 500, "link_check_timeout_s": 15}
 
 
 def settings(channel) -> dict:
     s = dict(DEFAULTS)
-    s.update(channel_settings(channel).get("spinoffs", {}))
+    s.update(channel_settings(channel).get("metadata", {}))
     s["wpm"] = channel_settings(channel).get("script", {}).get("wpm", 140)
     return s
 
@@ -76,14 +59,13 @@ def lines(ids, by_id, n=220):
 
 
 def clean(text):
-    """What Python repairs in blog, post and title text itself: id marks out (P-01), British spelling and
-    date order (X-02, X-03), "95%" not "95 percent" (P-13), "a"/"an" (P-12). Returns (text, ids found in it)."""
+    """What Python repairs in title and hook-line text itself: id marks out, British spelling and date order,
+    "95%" not "95 percent", "a"/"an". Returns (text, ids found in it)."""
     text, ids = strip_id_marks(text)
     return a_an(percent_style(british(text), "sign")), ids
 
 
 def clean_item(item, keys=("text",)):
-    """Clean an item's prose and move any ids found in it to its id lists. Works in place."""
     for k in keys:
         if isinstance(item.get(k), str):
             item[k], ids = clean(item[k])
@@ -109,7 +91,7 @@ def sentences(text) -> list[str]:
 
 
 def title_examples(profile) -> list[str]:
-    """Example titles quoted in voice.md's Titles line; a generated title may never equal one (P-07)."""
+    """Example titles quoted in voice.md's Titles line; a generated title may never equal one."""
     for line in profile.splitlines():
         if line.strip().lower().startswith("- **titles:**"):
             return [q for q in re.findall(r'"([^"]{12,})"', line)]
@@ -122,16 +104,11 @@ def same_text(a, b) -> bool:
 
 
 def call(ctx, piece, task, schema, log, channel, num_predict=2500, check=None, fix=None):
-    """Up to MODEL_RETRIES retries, each told why the last answer failed. Returns (answer, problems):
-    the last structurally valid answer is kept even if checks still fail; those become flags.
-
-    Before any check Python files every id in the right list (X-01) and runs `fix(answer)`, the piece's
-    own repairs. A retry is only for what the model must redo."""
+    """Up to MODEL_RETRIES retries, each told why the last answer failed. Returns (answer, problems)."""
     system = prompt("system")
     note, best, problems, stats_all = "", None, ["no usable answer"], []
     for attempt in range(1, config.MODEL_RETRIES + 2):
-        msgs = [{"role": "system", "content": system},
-                {"role": "user", "content": prefix(channel) + task + note}]
+        msgs = [{"role": "system", "content": system}, {"role": "user", "content": prefix(channel) + task + note}]
         try:
             answer, stats = ollama.chat(msgs, schema, num_predict=num_predict)
             stats_all.append(stats)
@@ -152,39 +129,27 @@ def call(ctx, piece, task, schema, log, channel, num_predict=2500, check=None, f
     return best, problems
 
 
-def cliffhangers(profile) -> list[str]:
-    """Cliffhanger phrases, read from voice.md's "Posts and blog" section (one source of truth)."""
-    sec = profile.split("## Posts and blog", 1)[-1].split("\n## ", 1)[0]
-    for line in sec.splitlines():
-        if line.strip().lower().startswith("- no cliffhangers"):
-            return [q.strip(" .…") for q in re.findall(r'"([^"]+)"', line) if q.strip(" .…")]
-    return ["you won't believe", "here's why", "thread"]
-
-
 class Rules:
     """Everything the text checks need, loaded once per piece."""
 
     def __init__(self, channel):
         profile = profile_text(channel)
         self.banned = banned_from_profile(profile)
-        self.cliff = cliffhangers(profile)
         self.title_examples = title_examples(profile)
         self.st = settings(channel)
 
 
-def check_text(text, linked, rules, person="you", cliff=True):
-    """(problems, flags) for one text. `linked` = the facts and analysis items it is tagged with.
-    person="you": "you" is fine, a speaker is not. person="none": fully impersonal (YouTube)."""
-    problems, flags = [], []
+def check_text(text, linked_items, rules):
+    """Problems for one YouTube text (fully impersonal). `linked_items` = the facts and analysis it is tagged with."""
+    problems = []
     tag = f'"{short(text, 50)}"'
-    known = fact_numbers(linked)
-    for n, shown in numbers_in(text.replace(VIDEO_URL, ""), raw=True):
+    known = fact_numbers(linked_items)
+    for n, shown in numbers_in(text, raw=True):
         if round(n, 6) not in known:
             problems.append(f'{tag} states "{shown}", which is not in the facts it is tagged with')
-    m = (SPEAKER if person == "you" else PERSON).search(text)
+    m = PERSON.search(text)
     if m:
-        problems.append(f'{tag} uses "{m.group(0)}" (' + ('"you" is fine, but there is no speaker: no I, we or our'
-                                                          if person == "you" else "fully impersonal") + ")")
+        problems.append(f'{tag} uses "{m.group(0)}" (fully impersonal)')
     if DASHES.search(text):
         problems.append(f"{tag} uses a dash (use a full stop, comma, colon or brackets)")
     if "!" in text:
@@ -193,35 +158,29 @@ def check_text(text, linked, rules, person="you", cliff=True):
     if re.search(r"(?<![\w-])[FA]\d{3}(?![\w-])", text):
         problems.append(f"{tag} has an id written in the text; ids go only in the id lists")
     low = text.lower()
-    hard, soft = rules.banned
+    hard, _ = rules.banned
     for b in hard:
         if re.search(rf"\b{re.escape(b.lower())}\b", low):
             problems.append(f'"{b}" is on the banned list')
     for pat, name in PATTERNS:
         if pat.search(text):
             problems.append(f"{name} is a banned pattern")
-    if cliff:
-        for c in rules.cliff:
-            if re.search(rf"\b{re.escape(c.lower())}\b", low):
-                problems.append(f'"{c}" is a cliffhanger phrase')
     if URL.search(text):
         problems.append(f"{tag} contains a link (links are added afterwards, never written)")
-    if not rules.st["hashtags"] and re.search(r"(^|\s)#\w", text):
+    if re.search(r"(^|\s)#\w", text):
         problems.append(f"{tag} uses a hashtag")
-    for b in soft:
-        if re.search(rf"\b{re.escape(b.lower())}", low):
-            flags.append(f'"{b}" appears; check it is literal, not figurative')
-    return problems, flags
-
-
-def check_ids(item, allowed_f, allowed_a):
-    bad = [f for f in item.get("facts", []) if f not in allowed_f] + [a for a in item.get("analysis", []) if a not in allowed_a]
-    return [f"it uses facts/analysis it was not given: {', '.join(bad)}"] if bad else []
+    return problems
 
 
 def linked(item, facts, analysis):
     return [facts[f] for f in item.get("facts", []) if f in facts] + [analysis[a] for a in item.get("analysis", []) if a in analysis]
 
 
-def words(text) -> int:
-    return len(text.split())
+def used_sources(fact_ids, facts, sources):
+    """Source entries for these facts, in order of first use. Unknown numbers are marked missing."""
+    by_n, order = {s["n"]: s for s in sources}, []
+    for fid in fact_ids:
+        for n in facts.get(fid, {}).get("sources", []):
+            if n not in order:
+                order.append(n)
+    return [by_n.get(n) or {"n": n, "text": "missing", "urls": []} for n in order]

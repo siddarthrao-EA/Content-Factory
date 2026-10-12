@@ -729,6 +729,8 @@ def _families():
                       "bar_chart": D["chart"], "cost_accumulator": D["chart"], "role_triptych": D["comparison"],
                       "diagram": Diagram, "figure_diagram": Diagram, "process_flow": Diagram, "architecture_evolve": Diagram,
                       "concept_diagram": _parts_row(Diagram)})
+    from sceneclip import SceneClip                      # Rev 8: one clip for a scene; draws the other templates step by step
+    TEMPLATES["scene_clip"] = SceneClip
 
 
 _families()

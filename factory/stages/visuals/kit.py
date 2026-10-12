@@ -68,6 +68,8 @@ class Theme:
         self.tint = c.get("tint", "#EFEDE6")
         self.serif, self.sans = f["serif"], f["sans"]
         self.mono = f.get("mono", "IBM Plex Mono")
+        self.accent_text = c.get("accent_text", self.accent)       # the red that passes contrast for text on the dark base
+        self.dark_mode = str(d.get("mode", "light")).lower() == "dark"   # Rev 8 D32: base is the dark background, ink is the light text
         self.brand = d.get("brand", {})
         self.tag_mode = d.get("provenance_tag", "drawn")
         self.tag_px = float(d.get("provenance_tag_px", 30))
@@ -91,8 +93,9 @@ class Beat(Scene):
         self.fps = self.camera.frame_rate
         self.clock = 0.0
         self.warnings = []                      # what had to be shrunk or cut to fit; the worker reports it
-        self.bg = self.th.ink if self.DARK else self.th.base
-        self.fg = self.th.base if self.DARK else self.th.ink
+        flip = self.DARK and not self.th.dark_mode      # a template drawn dark on a light theme; in a dark theme nothing flips
+        self.bg = self.th.ink if flip else self.th.base
+        self.fg = self.th.base if flip else self.th.ink
         self.camera.background_color = self.bg
         self.build()
         self.until(self.T)

@@ -275,3 +275,26 @@ def number_words(text):
 def spoken_word_count(spoken_text):
     """How many words the voice actually says (figures counted as their words)."""
     return len(number_words(spoken_text).split())
+
+
+# ---------- numbers (shared by the scenes, storyboard and the rules) ----------
+
+NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(million|billion|bn|m)?\b", re.I)
+
+
+def numbers_in(text, raw=False):
+    """Numbers in a text, with "35 million" read as 35,000,000. raw=True also returns the matched text."""
+    out = []
+    for m in NUM.finditer(text):
+        n = float(m.group(1).replace(",", ""))
+        n *= {"million": 1e6, "m": 1e6, "billion": 1e9, "bn": 1e9}.get((m.group(2) or "").lower(), 1)
+        out.append((n, m.group(0).strip()) if raw else n)
+    return out
+
+
+def fact_numbers(items):
+    nums = set()
+    for it in items:
+        for n in numbers_in(it.get("statement", "") + " " + it.get("quote", "")):
+            nums |= {n, n / 1e6, n / 1e9}
+    return {round(n, 6) for n in nums}

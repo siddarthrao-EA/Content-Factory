@@ -178,7 +178,7 @@ def set_active(b, g, on):
 def connector(b, p1, p2, kind="solid", label=None, number=None, colour=None, width=None):
     """An arrow from p1 to p2 (pixels). kind: solid, dashed (not allowed), blocked (ends in a bar), active (red, thicker)."""
     active = kind == "active"
-    col_ = colour or (b.th.accent if active else b.th.slate)
+    col_ = colour or (b.th.accent_text if active else b.th.slate)
     wd = width or (6 if active else 4)
     (x1, y1), (x2, y2) = p1, p2
     length = max(1.0, ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5)

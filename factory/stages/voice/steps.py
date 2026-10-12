@@ -19,7 +19,7 @@ DEFAULTS = {
     "engine": "kokoro", "voice": "bm_fable", "lang": "b", "speed": 0.91,   # 154 wpm measured at 1.0 -> about 140
     "wpm": 140, "pace_tolerance": 0.10,
     "gap_sentence_s": 0.35, "gap_section_s": 1.0, "gap_sponsor_s": 1.5,
-    "listen_model": "small.en", "check_min_match": 0.85,
+    "listen": False, "listen_model": "small.en", "check_min_match": 0.85,
     "loudness_lufs": -16, "true_peak_db": -1.5, "sample_rate": 48000,
     "worker_timeout_s": 3600,
 }

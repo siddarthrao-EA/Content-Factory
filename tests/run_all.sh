@@ -6,5 +6,5 @@
 set -e
 cd "$(dirname "$0")/.."
 PY=${PYTHON:-python3}
-for t in textfix engine ingest script spinoffs voice storyboard visual_kit; do PYTHONPATH=. "$PY" tests/test_$t.py; done
+for t in textfix rules engine ingest scenes metadata voice storyboard visual_kit; do PYTHONPATH=. "$PY" tests/test_$t.py; done
 if [ "${1:-}" = "--all" ]; then PYTHONPATH=. "$PY" tests/test_visuals_assembly.py; fi

@@ -16,7 +16,7 @@ VISUALS_PYTHON = Path(os.environ.get("FACTORY_VISUALS_PYTHON", config.HOME / "vi
 HERE = Path(__file__).parent
 WORKER = HERE / "worker.py"
 WORKER_TIMEOUT_S = 1800
-THEME_KEYS = ("colours", "fonts", "brand", "provenance_tag", "provenance_tag_px", "min_px")     # what the drawing code is given
+THEME_KEYS = ("colours", "fonts", "brand", "provenance_tag", "provenance_tag_px", "min_px", "mode")     # what the drawing code is given
 
 
 def episode(ctx) -> Path:
@@ -43,7 +43,7 @@ def load_theme(channel) -> dict:
 def code_version() -> str:
     """Changes whenever the drawing code changes, so every clip is rendered again after a template edit."""
     h = hashlib.sha1()
-    for name in ("kit.py", "components.py", "families.py", "data_families.py", "diagrams.py", "templates.py", "worker.py"):
+    for name in ("kit.py", "components.py", "families.py", "data_families.py", "diagrams.py", "templates.py", "sceneclip.py", "worker.py"):
         h.update((HERE / name).read_bytes())
     return h.hexdigest()[:12]
 
@@ -96,6 +96,19 @@ def _sources(ctx, timeline):
     return out
 
 
+def _beat_data(b, ctx):
+    """What a drawing template is given for one beat (a step of a clip, or a beat on its own)."""
+    data = {"title": b.get("title", ""), "text": b.get("text", ""), "items": b.get("items", []),
+            "tag": b.get("provenance_tag") or "", "wanted": b.get("wanted", ""), **(b.get("extra") or {})}
+    if b.get("figure"):           # one of the article's figures: the diagram, and the image for the framed fallback
+        data.update(figure=b["figure"], caption=b.get("caption", ""), image=str(episode(ctx) / "source" / "images" / b["image"]))
+        if b["template"] == "figure_diagram":
+            data.update(diagram=b.get("diagram"), stages=b.get("stages", []))
+        else:
+            data["text"] = b.get("caption", "")
+    return data
+
+
 def theme(job, ctx, log):
     """Check the tools, then turn the storyboard into one render job per beat."""
     ch = job.info["channel"]
@@ -108,16 +121,16 @@ def theme(job, ctx, log):
     sb = json.loads((episode(ctx) / "storyboard.json").read_text())
     fps, ins = th["video"]["fps"], th["inserts"]
     title = ""
-    spin, script = episode(ctx) / "spinoffs.json", episode(ctx) / "script.json"
-    if spin.is_file():
-        titles = json.loads(spin.read_text()).get("youtube", {}).get("titles") or []
+    yt, script = episode(ctx) / "youtube.json", episode(ctx) / "script.json"
+    if yt.is_file():                                      # the Metadata stage's first title option (Rev 8: spin-offs left the factory)
+        titles = json.loads(yt.read_text()).get("titles") or []
         title = titles[0]["text"] if titles else ""
     if not title and script.is_file():
         title = json.loads(script.read_text()).get("title", "")
     fixed = {"brand_intro_outro": ins["intro_s"], "sponsor_card": ins["sponsor_card_s"],
              "source_card": ins["source_card_s"], "end_screen": ins["end_screen_s"]}
     jobs, order = {}, []
-    for b in sb["timeline"]:
+    for b in sb.get("clips") or sb["timeline"]:          # clips from Rev 8; an older storyboard has beats only
         tpl = b["template"]
         if tpl in fixed:
             seconds = float(fixed[tpl])
@@ -125,18 +138,18 @@ def theme(job, ctx, log):
             if tpl == "source_card":      # the storyboard splits the sources into cards (VZ-01); older storyboards have one card
                 data = ({"title": b.get("title", "Sources"), "items": b["items"], "first": b.get("first", 1)} if "items" in b
                         else {"items": _sources(ctx, sb["timeline"])[:7]})
-        else:
-            # Whole frames, counted from the beat's place on the timeline, so clips never drift against the narration.
+        elif tpl == "scene_clip":
+            # Whole frames, counted from the clip's place on the timeline; the steps share them out, so nothing drifts.
             seconds = (round(b["end"] * fps) - round(b["start"] * fps)) / fps
-            data = {"title": b.get("title", ""), "text": b.get("text", ""), "items": b.get("items", []),
-                    "tag": b.get("provenance_tag") or "", "wanted": b.get("wanted", ""), **(b.get("extra") or {})}
-            if b.get("figure"):           # one of the article's figures: the diagram, and the image for the framed fallback
-                data.update(figure=b["figure"], caption=b.get("caption", ""),
-                            image=str(episode(ctx) / "source" / "images" / b["image"]))
-                if tpl == "figure_diagram":
-                    data.update(diagram=b.get("diagram"), stages=b.get("stages", []))
-                else:
-                    data["text"] = b.get("caption", "")
+            steps = []
+            for s in b["steps"]:
+                sec = (round(s["end"] * fps) - round(s["start"] * fps)) / fps
+                if sec >= 2 / fps:
+                    steps.append({"template": s["template"], "seconds": sec, "data": _beat_data(s, ctx)})
+            data = {"steps": steps, "title": b.get("title", "")}
+        else:
+            seconds = (round(b["end"] * fps) - round(b["start"] * fps)) / fps
+            data = _beat_data(b, ctx)
         if seconds < 2 / fps:
             continue
         jobs[b["beat"]] = {"template": tpl, "seconds": seconds, "data": data}

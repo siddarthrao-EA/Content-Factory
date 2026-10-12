@@ -72,7 +72,7 @@ class Number(Family):
         else:
             left_w = 700 if len(pairs) == 2 else CW
             if self.body:
-                num = self.text(self.body, "hero", self.th.accent, serif=True, weight="medium")
+                num = self.text(self.body, "hero", self.th.accent_text, serif=True, weight="medium")
                 if num.width > left_w / U:
                     num.scale_to_fit_width(left_w / U)
                 self.place(num, C.GX, 400, "left")
@@ -84,7 +84,7 @@ class Number(Family):
                 for i, (v, label) in enumerate(pairs):
                     cx = x0 + i * 480
                     last = i == 1
-                    n = self.text(v, "stat", self.th.accent if last else self.th.grey, serif=True, weight="medium")
+                    n = self.text(v, "stat", self.th.accent_text if last else self.th.grey, serif=True, weight="medium")
                     if n.width > 340 / U:
                         n.scale_to_fit_width(340 / U)
                     parts.append(self.place(n, cx, 400))
@@ -93,7 +93,7 @@ class Number(Family):
                 parts.append(C.connector(self, (mid - 90, 400), (mid + 90, 400), "solid"))
             elif not self.body and pairs:
                 v, label = pairs[0]
-                parts.append(self.place(self.text(v, "hero", self.th.accent, serif=True, weight="medium"), C.GX, 400, "left"))
+                parts.append(self.place(self.text(v, "hero", self.th.accent_text, serif=True, weight="medium"), C.GX, 400, "left"))
                 parts.append(self.place(self.text(label, "label"), C.GX, 520, "left"))
         self.open_with(head, rt=0.4)
         if parts:
@@ -114,7 +114,7 @@ class Number(Family):
             r, c = divmod(i, per_row)
             parts.append(self.place(ic, C.GX + 60 + c * gap, 340 + r * 150))
         if self.body:
-            parts.append(self.place(self.text(self.body, "stat", self.th.accent, serif=True, weight="medium"), C.GX, 340 + (-(-total // per_row)) * 150 + 40, "left"))
+            parts.append(self.place(self.text(self.body, "stat", self.th.accent_text, serif=True, weight="medium"), C.GX, 340 + (-(-total // per_row)) * 150 + 40, "left"))
 
 
 # ---- 3 Event and timeline -----------------------------------------------------------------------
@@ -131,7 +131,7 @@ class Event(Family):
         parts, stops = [], []
         if self.body:
             y = 330 if rows else 440
-            date = self.text(self.body.upper(), "stat", self.th.accent, serif=True, weight="medium")
+            date = self.text(self.body.upper(), "stat", self.th.accent_text, serif=True, weight="medium")
             if date.width > CW / U:
                 date.scale_to_fit_width(CW / U)
             parts.append(self.place(date, C.GX, y, "left"))
@@ -179,7 +179,7 @@ class Evidence(Family):
         y = max(170, (H - h) / 2 - 40)
         card = RoundedRectangle(corner_radius=16 / U, width=w / U, height=h / U, stroke_color=self.th.line, stroke_width=2).set_fill(self.th.surface, opacity=1)
         self.place(card, x + w / 2, y + h / 2)
-        mark = self.place(self.text("“", "hero", self.th.accent, serif=True, weight="semibold"), x + 80, y + 120)
+        mark = self.place(self.text("“", "hero", self.th.accent_text, serif=True, weight="semibold"), x + 80, y + 120)
         self.place(quote, x + 190, y + 80, "topleft")
         qy = y + 80 + quote.height * U + 64
         parts = []
@@ -278,7 +278,7 @@ class SourceCard(Family):
         rows = []
         for i, item in enumerate(items):
             cy = 290 + i * step
-            num = self.place(self.text(f"{first + i:02d}", "caption", self.th.accent, mono=True), C.GX, cy, "left")
+            num = self.place(self.text(f"{first + i:02d}", "caption", self.th.accent_text, mono=True), C.GX, cy, "left")
             txt = self.place(self.text(C.fit(self, item, "label", CW - 110), "label", self.fg), C.GX + 100, cy, "left")
             rule = self.rule(C.GX + 100, cy + step / 2 - 4, C.GX + CW, cy + step / 2 - 4, self.th.line, 2)
             rows.append(VGroup(num, txt, rule))

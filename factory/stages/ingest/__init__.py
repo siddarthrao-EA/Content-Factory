@@ -1,6 +1,8 @@
 """Stage 1: Ingest (Rev 5 §7.2). One batch on gemma4:26b, then Python checks.
 
-skeleton -> claims-NN (one per section) -> consistency -> links -> image-<file> (vision, last) -> checks -> report -> save
+skeleton -> claims-NN (one per section) -> consistency -> links -> image-<file> (vision, last) -> checks -> report -> inventory -> save
+
+`inventory` (Rev 8) is Python alone: the headings, figures, numbers, quotations and framework signals the scene planner reads first.
 
 `links` (Rev 6.1 I-05) carries no article, so it sits after the last request that does: the model reads
 the article once and never has to read it again.
@@ -9,7 +11,7 @@ import json
 from pathlib import Path
 
 from ... import ollama
-from . import checks, model_steps, report
+from . import checks, inventory, model_steps, report
 from .checks import image_by_rule
 from .common import sections
 
@@ -24,7 +26,7 @@ def pieces(ctx) -> list[str]:
     if ep and (ep / "intake.json").is_file():
         imgs = [i["file"] for i in json.loads((ep / "intake.json").read_text())["images"] if not image_by_rule(i)]
     return (["skeleton"] + [f"claims-{s['n']:02d}" for s in secs] + ["consistency", "links"]
-            + [f"image-{f}" for f in imgs] + ["checks", "report", "save"])
+            + [f"image-{f}" for f in imgs] + ["checks", "report", "inventory", "save"])
 
 
 def kind_for(step) -> str:
@@ -48,6 +50,8 @@ def run_piece(step, job, ctx, log):
         checks.run(job, ctx, log)
     elif step == "report":
         report.report(job, ctx, log)
+    elif step == "inventory":
+        inventory.run(job, ctx, log)
     elif step == "save":
         report.save(job, ctx, log)
     else:

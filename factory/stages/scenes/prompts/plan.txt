@@ -1,0 +1,48 @@
+Plan a YouTube script of $words_min to $words_max spoken words (the sponsor slot is not counted) from the material below. The script is built as scenes, visual first: you decide what the screen can show before anything is written. A figure counts as the words it takes to say it: "2021" is two words, "304 million" is five.
+
+THE ARTICLE'S HEADINGS (each is a candidate scene; level, words, the figures that sit under it, the numbers it holds):
+$headings
+
+THE ARTICLE'S FIGURES (every one must be shown in some scene):
+$figures
+
+$signals
+
+Plan:
+- hooks: exactly 3 genuinely different openings. Each one is an action taken by a named actor on a date: a company launched something, a regulator fined someone, a firm lost money on a day. A study, a survey or a statistic is not an event; statistics may support the hook but cannot be the hook. Each hook:
+  - event_date: when it happened (it must contain the year). Give it only as exactly as the facts do: a year if the facts give a year, a month only if they name the month, a day only if they name the day. Never add a day or a month that the facts do not state.
+  - event: who did what, in one plain sentence.
+  - opening: the event told as one spoken sentence that names the actor and the date, written as it would be said aloud (not as "date: event").
+  - consequence: what it cost or caused.
+  - ruled_out: the obvious explanations that do not fully explain it. Word them exactly as strongly as the facts do: if the facts say a cause played a part, write "not only" or "not merely", never "not caused by".
+  - bridge: the link to today.
+  - facts: the fact ids it uses.
+- chosen_hook: the id of the strongest hook; why: one sentence.
+- thesis: the video's central argument in one sentence.
+- title: the title for the screen, in the profile's title style: stacked numbers, then a how or why question. Its numbers must come from the facts. The unit follows the claim: if the question is about a price, a cost or a bill, the numbers are amounts of money with their currency sign and scale (for example "$$10 billion"), never percentages of people; if it is about a failure rate or a share of people, percentages are right.
+- promise: the same question as one plain spoken sentence, as the narrator will say it. No stacked numbers, no title wording: a sentence a person would say. The promise is said inside the first scene.
+- hero_figure: the number of the one figure of the article that carries the whole argument (its caption points at the thesis, and the same terms come back in other figures), or 0 if there is none. It is shown in full in the scene that builds it and comes back near the end.
+- sections: the scenes, in order. The first scene is the hook, the last is the ending. Plan one scene for each heading that has text of its own; join two neighbouring headings only if both are short (under 120 words) and say so in order_reason. Keep the article's order of ideas (the facts below are listed in the article's order); change it only for a reason you state in order_reason. Each scene:
+  - name: a working name for the plan.
+  - chapter: the name a viewer sees in the chapter list, 2 to 5 plain words about the subject. Never a word about structure such as "closing", "movement", "section", "sponsor" or "case study".
+  - kind: hook, body, case, framework or ending.
+  - purpose: one line.
+  - words: its budget in spoken words (at least 60).
+  - figures: the numbers of the article's figures this scene shows (a figure may appear in two scenes). Where a scene has no figure, its argument has to be shown another way: say which in shape.
+  - shape: the form of the argument in this scene, one of: definition (a term and its parts), contrast (two things set against each other), cause_chain (this leads to that leads to that), sequence (events in time), escalation (levels or layers), exception (a rule and where it fails), analogy (one thing explained by another), objection (an objection and its answer), case_story (a case told as events), data (numbers carrying the point).
+  - facts and analysis: the ids it may use. Fact ids (F...) go only in facts, analysis ids (A...) only in analysis. Every fact a scene needs must be assigned to it; a fact may appear in more than one scene.
+- order_reason: "" if the scenes follow the article's order; otherwise one sentence saying why not.
+- sponsor_after: the number of the scene after which the 60-second sponsor slot goes. The sponsor slot is a position between two scenes. It is not a scene: never add a scene for it. It must fall after the diagnosis, about 40 to 55 percent of the way through by words.
+
+Follow the profile's compression rule for cases, and its bookend ending.
+
+Thesis of the article: $thesis
+
+Cases in the article:
+$cases
+
+Facts (id: statement):
+$facts
+
+Analysis, the author's own argument (id: statement [what it rests on]):
+$analysis

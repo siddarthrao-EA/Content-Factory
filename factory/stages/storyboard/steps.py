@@ -7,13 +7,14 @@ import string
 from datetime import datetime
 from pathlib import Path
 
-from ... import config, ollama
+from ... import config, ollama, rules
 from ...gitsave import save as git_save
 from ...runner.core import StopRun
-from ...textfix import british, british_problems, fix_strings, given_dates, source_dashes, tidy_all
+from ...textfix import british, british_problems, fact_numbers, fix_strings, given_dates, numbers_in, source_dashes, tidy_all
 from ..ingest.common import norm
 from ..intake.common import channel_repo, read_yaml, write_yaml
-from ..script.common import DASHES, ROLES, fact_numbers, numbers_in
+from ..scenes.common import DASHES, ROLES
+from ..scenes.steps import SHAPE_FAMILIES
 from ..voice.spoken import spoken as to_spoken
 from . import figures as fig
 
@@ -208,14 +209,7 @@ def shown_numbers(b):
     return numbers_in(ORDINAL.sub(" ", " | ".join(parts)), raw=True)
 
 
-SMALL = {w: float(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
-                                           "fifteen sixteen seventeen eighteen nineteen twenty".split())}
-SMALL.update({w: float(n) for w, n in zip("thirty forty fifty sixty seventy eighty ninety".split(), range(30, 100, 10))})
-
-
-def word_numbers(text) -> set:
-    """Small numbers written as words ("three to six months"), so the screen may show them as digits."""
-    return {SMALL[w] for w in re.findall(r"[a-z]+", text.lower()) if w in SMALL}
+word_numbers = rules.word_numbers
 
 
 def quotations(linked):
@@ -244,8 +238,9 @@ def _unit(value):
 CHANGE = re.compile(r"^\s*[+\-\u2212\u2013]\s*\d")
 
 
-def check_beat(b, menu, times, linked, said=""):
-    """Problems for one beat. `linked` = facts and analysis of its sentences; `said` = the sentences themselves.
+def check_beat(b, menu, times, linked, said="", said_upto=None):
+    """Problems for one beat. `linked` = facts and analysis of its sentences; `said` = the sentences themselves;
+    `said_upto` = the scene's narration up to the end of the beat (R-002: a number is shown only once it has been said).
 
     Four kinds, told apart by their first word:
       "timing:"  under the minimum length: worth a retry, and the visual is kept.
@@ -278,12 +273,12 @@ def check_beat(b, menu, times, linked, said=""):
     hold = max(t.get("max_s") or 0, n * menu["per_item_s"])
     if n >= lo and dur > hold * (1 + menu.get("hold_over", 0.25)):
         out.append(f"hold: {label} lasts {dur:.0f} s; {name} holds about {hold} s here")
-    # SB-03: a number is fine on screen if the narrator says it in this beat, or it is in the beat's facts.
-    known = fact_numbers(linked + [{"statement": said, "quote": to_spoken(said)}])
-    known |= word_numbers(said + " " + " ".join(x.get("statement", "") + " " + x.get("quote", "") for x in linked))
+    # R-002 (was SB-03): a number is on screen only once the narrator has said it in this scene, by the end of this beat.
+    spoken = said_upto if said_upto is not None else said
+    known = rules.said_numbers(spoken + " " + to_spoken(spoken))
     for num, raw in shown_numbers(b):
         if round(num, 6) not in known:
-            out.append(f'drop: {label} shows "{raw}", which is neither said in its sentences nor in their facts')
+            out.append(f'drop: {label} shows "{raw}", which the narrator has not said yet (R-002)')
     # SB-05: Evidence shows only words the article quotes.
     if name == "evidence":
         want = norm(b["text"]).strip(' ."\'')
@@ -444,6 +439,7 @@ def beats(job, ctx, log, n):
 
     linked = lambda sent_ids: _linked(sent_ids, by_id, facts, analysis)
     said = lambda sent_ids: " ".join(by_id[s]["text"] for s in sent_ids if s in by_id)
+    said_to = lambda b: " ".join(by_id[s]["text"] for s in all_ids[: all_ids.index(b["sentences"][-1]) + 1] if s in by_id) if b["sentences"] else ""
 
     lines, used = [], []
     for sid in ids:
@@ -457,7 +453,10 @@ def beats(job, ctx, log, n):
     both = {**facts, **analysis}
     fact_lines = "\n".join(f"{x}: {' '.join(both[x]['statement'].split())[:170]}" for x in used if x in both) or "(none)"
     quotes = quotations(linked(ids))
+    meta = script["sections"][n - 1] if 0 < n <= len(script["sections"]) else {}
+    shape = meta.get("shape") or "data"
     task = prompt("beats", n=n, name=name, min_s=m["min_beat_s"], per_item=m["per_item_s"], max_row=m["max_in_a_row"],
+                  shape=shape.replace("_", " "), families=SHAPE_FAMILIES.get(shape, "any family"),
                   sentences="\n".join(lines), facts=fact_lines, figures="\n".join(notes) or "(none in this section)",
                   quotes="\n".join(f'- "{q}"' for q in quotes) or "(none: do not use the evidence family in this section)")
 
@@ -490,7 +489,7 @@ def beats(job, ctx, log, n):
             where = [all_ids.index(s) for s in b["sentences"]]
             if where and where[-1] - where[0] != len(where) - 1:
                 out.append(f"beat {b['sentences'][0]} joins sentences from both sides of a figure; split it there")
-            out += retry_worthy(check_beat(b, m, times, linked(b["sentences"]), said(b["sentences"])))
+            out += retry_worthy(check_beat(b, m, times, linked(b["sentences"]), said(b["sentences"]), said_to(b)))
             run = run + 1 if i and b["template"] == a["beats"][i - 1]["template"] else 1
             if run == m["max_in_a_row"] + 1:
                 out.append(f"{b['template']} is used more than {m['max_in_a_row']} times in a row")
@@ -514,7 +513,7 @@ def beats(job, ctx, log, n):
                 group.append(s)
         problems = problems or ["no valid plan"]
     for b in answer["beats"]:
-        b["problems"] = check_beat(b, m, times, linked(b["sentences"]), said(b["sentences"]))
+        b["problems"] = check_beat(b, m, times, linked(b["sentences"]), said(b["sentences"]), said_to(b))
     merged = answer["beats"] + [_figure_beat(f, ctx) for f in figs if not f["chart"]]
     merged.sort(key=lambda b: all_ids.index(b["sentences"][0]))
     ctx["sb_beats"][str(n)] = {"name": name, "music_mood": answer.get("music_mood", ""), "beats": merged,
@@ -621,6 +620,12 @@ def checks(job, ctx, log):
                 title=title, text=text, items=items, facts=f_ids, analysis=a_ids,
                 provenance_tag=tag, problems=b.get("problems", []), **extra)
             flags += [f"Beat at {ids[0]} ({b['template']}): {p.split(': ', 1)[1]}" for p in b.get("problems", []) if not failed and soft(p)]
+            if not failed and not b.get("figure"):
+                anchor = any(by_id[s].get("beat") in ("promise", "role_question", "next_episode") for s in ids)
+                if family == "statement" and not anchor and rules.r004_restates(" ".join(by_id[s]["text"] for s in ids), text):
+                    flags.append(f"Beat at {ids[0]} repeats its sentence on screen (R-004, a flag only: it is fine for a title, a quotation or an end card)")
+                for msg in rules.r003_price_as_percent(" ".join([title, text] + items)):
+                    flags.append(f"Beat at {ids[0]}: {msg}")
             prev_end = vs[ids[-1]]["end"]
         prev_section = n
     # Source cards: every source behind a beat's facts, in order of first use, at most sources_per_card
@@ -661,6 +666,65 @@ def checks(job, ctx, log):
     ctx["sb_counts"] = counts
     ctx["sb_fallbacks"] = fallbacks
     log.info("Timeline: %d beats (%d planned by the model, %d fell back to Statement), %d flags", len(timeline), len(model_beats), fallbacks, len(flags))
+
+
+STEP_KEYS = ("beat", "template", "family", "title", "text", "items", "extra", "figure", "image", "caption", "diagram", "stages",
+             "provenance_tag", "start", "end", "sentences", "facts", "analysis")
+
+
+def split_points(group, limit):
+    """Where to cut a scene's beats into clips (Rev 8 D28): as few clips as keep each within `limit` seconds, cut at beat boundaries nearest
+    to equal shares. A single beat longer than the limit stays whole. Returns the groups."""
+    total = group[-1]["end"] - group[0]["start"]
+    k = max(1, math.ceil(total / limit - 1e-9))
+    if k == 1 or len(group) == 1:
+        return [group]
+    cuts = []
+    for c in range(1, k):
+        target = group[0]["start"] + total * c / k
+        idx = min(range(1, len(group)), key=lambda i: abs(group[i]["start"] - target))
+        if idx not in cuts and (not cuts or idx > cuts[-1]):
+            cuts.append(idx)
+    edges = [0] + cuts + [len(group)]
+    return [group[a:b] for a, b in zip(edges, edges[1:]) if group[a:b]]
+
+
+def clips(job, ctx, log):
+    """The render units (Rev 8 D28): each scene's model beats become one clip of steps, or several when the scene is longer than
+    `clip_max_s` (menu.yaml, 60 s). The cards Python places (intro, chapter, sponsor, sources, end) stay as they are. Visuals draws one
+    clip at a time and Assembly lays clips on the timeline, so the beat-level timeline stays for review and the lists."""
+    m = load_menu(job.info["channel"])
+    limit = float(m.get("clip_max_s", 60))
+    tl, out, i = ctx["sb_timeline"], [], 0
+    while i < len(tl):
+        b = tl[i]
+        if b["placed_by"] != "model":
+            out.append(dict(b))
+            i += 1
+            continue
+        j = i
+        while j < len(tl) and tl[j]["placed_by"] == "model" and tl[j]["section"] == b["section"]:
+            j += 1
+        n = b["section"]
+        parts = split_points(tl[i:j], limit)
+        for k, part in enumerate(parts):
+            letter = "abcdefgh"[k] if len(parts) > 1 else ""
+            name = ctx["sb_beats"][str(n)]["name"]
+            f_ids = list(dict.fromkeys(x for s in part for x in s.get("facts", [])))
+            a_ids = list(dict.fromkeys(x for s in part for x in s.get("analysis", [])))
+            out.append({"beat": f"C{n:02d}{letter}", "template": "scene_clip", "family": "scene_clip", "placed_by": "model", "wanted": "scene_clip",
+                        "fell_back": False, "start": part[0]["start"], "end": part[-1]["end"], "seconds": round(part[-1]["end"] - part[0]["start"], 3),
+                        "section": n, "scene": n, "part": letter, "sentences": [x for s in part for x in s["sentences"]],
+                        "title": f"{name}" + (f" ({letter})" if letter else ""), "text": "", "items": [], "facts": f_ids, "analysis": a_ids,
+                        "provenance_tag": None, "problems": [], "steps": [{k2: s[k2] for k2 in STEP_KEYS if k2 in s} for s in part]})
+        i = j
+    ctx["sb_clips"] = out
+    ctx["sb_clip_limit"] = limit
+    scene_clips = [c for c in out if c["template"] == "scene_clip"]
+    long = [c for c in scene_clips if c["seconds"] > limit + 0.5]
+    if long:
+        ctx["sb_flags"] += [f"Clip {c['beat']} is {c['seconds']:.0f} s: one beat is longer than the {limit:.0f} s clip limit, so it could not be split." for c in long]
+    log.info("Clips: %d scene clips (%d scenes), limit %.0f s", len(scene_clips), len({c["scene"] for c in scene_clips}), limit)
 
 
 def lists(job, ctx, log):
@@ -724,7 +788,9 @@ def report(job, ctx, log):
     model_s = sum(a.get("seconds", 0) for c in calls.values() for a in c["attempts"])
     created = datetime.now().isoformat(timespec="seconds")
     moods = {n: ctx["sb_beats"][str(n)]["music_mood"] for n in ctx["sb_sections"]}
-    data = {"episode_id": ctx["episode_id"], "run_id": job.run_id, "created": created, "timeline": tl,
+    cl = ctx.get("sb_clips") or tl
+    data = {"episode_id": ctx["episode_id"], "run_id": job.run_id, "created": created, "timeline": tl, "clips": cl,
+            "clip_max_s": ctx.get("sb_clip_limit"),
             "music_moods": moods, "data": ls["data"], "figures": ls["figures"], "diagram_beats": ls["diagram_beats"],
             "template_counts": counts, "flags": flags, "model_calls": calls, "model_seconds": round(model_s)}
     (ep / "storyboard.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
@@ -767,7 +833,15 @@ def report(job, ctx, log):
             md.append(f"stages: {len(b['stages'])}, at " + ", ".join(f"{x['at']:.0f} s" for x in b["stages"]) + "  ")
         md.append(f"<small>{b['provenance_tag'] or 'no tag'} · {', '.join(b['facts'] + b['analysis']) or 'no facts'}</small>")
         md += [f"> problem: {p}" for p in b["problems"]] + [""]
-    md += ["## Data-driven visuals", "", "| Beat | Template | Title | Values | From facts |", "|---|---|---|---|---|"]
+    md += ["## Clips (what Visuals draws)", "", "A scene is one clip, or several when it runs longer than "
+           f"{ctx.get('sb_clip_limit') or 60:.0f} s. Each clip builds its steps in order, one beat after another.", ""]
+    for c in cl:
+        if c["template"] == "scene_clip":
+            md.append(f"- **{c['beat']}** · scene {c['scene']} · {_clock(c['start'])} to {_clock(c['end'])} ({c['seconds']:.0f} s) · "
+                      f"{len(c['steps'])} steps: " + ", ".join(f"{s['beat']} `{s.get('family') or s['template']}`" for s in c["steps"]))
+        else:
+            md.append(f"- **{c['beat']}** · `{c['template']}` · {c.get('title') or c.get('note', '')}")
+    md += ["", "## Data-driven visuals", "", "| Beat | Template | Title | Values | From facts |", "|---|---|---|---|---|"]
     md += [f"| {d['beat']} | {d['template']} | {d['title']} | {'; '.join(d['items'])} | {', '.join(d['facts'])}{'' if d['complete'] else ' (a value is not in the facts: data request)'} |"
            for d in ls["data"]] or ["| none | | | | |"]
     md += ["", "## Assets (`assets.csv`)", "", "| ID | Beat | Kind | What | Link | Status |", "|---|---|---|---|---|---|"]
@@ -780,7 +854,7 @@ def report(job, ctx, log):
     meta["stage"] = "storyboard-done"
     meta["updated"] = created
     write_yaml(ep / "metadata.yaml", meta)
-    ctx["sb_summary"] = {"beats": len(tl), "fallbacks": ctx.get("sb_fallbacks", 0), "assets": len(ls["assets"]),
+    ctx["sb_summary"] = {"beats": len(tl), "clips": sum(1 for c in cl if c["template"] == "scene_clip"), "fallbacks": ctx.get("sb_fallbacks", 0), "assets": len(ls["assets"]),
                          "flags": len(flags), "minutes": round(model_s / 60)}
 
 
@@ -789,5 +863,5 @@ def save(job, ctx, log):
     ep = episode(ctx)
     head = git_save(repo, ep.relative_to(repo).as_posix(), f"{ctx['episode_id']}: Storyboard (run {job.run_id})", log)
     c = ctx["sb_summary"]
-    ctx["summary"] = (f"{ctx['episode_id']} Storyboard done: {c['beats']} beats ({c['fallbacks']} fell back to Statement), {c['assets']} assets to get, "
+    ctx["summary"] = (f"{ctx['episode_id']} Storyboard done: {c['beats']} beats in {c['clips']} scene clips ({c['fallbacks']} fell back to Statement), {c['assets']} assets to get, "
                       f"{c['flags']} flags, {c['minutes']} min of model time. Review: {ep.name}/storyboard.md (saved to GitHub, {head})")

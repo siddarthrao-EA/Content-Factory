@@ -4,8 +4,9 @@ import re
 import string
 from pathlib import Path
 
-from ... import config, ollama
-from ...textfix import british, british_problems, percent_style, spoken_word_count, strip_brackets, strip_id_marks, tidy_all
+from ... import config, ollama, rules
+from ...textfix import (british, british_problems, fact_numbers, numbers_in, percent_style, spoken_word_count, strip_brackets,
+                        strip_id_marks, tidy_all)
 from ..intake.common import channel_repo, channel_settings
 from ..voice.spoken import spoken as to_spoken
 
@@ -24,8 +25,9 @@ def profile_text(channel) -> str:
 
 def settings(channel) -> dict:
     s = {"words": [1260, 1680], "wpm": 140, "sponsor_window": [0.40, 0.55], "promise_within_words": 105,
-         "max_sentence_words": 30, "section_tolerance": 0.25}
+         "max_sentence_words": 30, "section_tolerance": 0.25, "approve": False}
     s.update(channel_settings(channel).get("script", {}))
+    s.update(channel_settings(channel).get("scenes", {}))
     return s
 
 
@@ -112,27 +114,6 @@ def banned_from_profile(text):
     return [h for h in hard if h], [s for s in soft if s]
 
 
-NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(million|billion|bn|m)?\b", re.I)
-
-
-def numbers_in(text, raw=False):
-    """Numbers in a text, with "35 million" read as 35,000,000. raw=True also returns the matched text."""
-    out = []
-    for m in NUM.finditer(text):
-        n = float(m.group(1).replace(",", ""))
-        n *= {"million": 1e6, "m": 1e6, "billion": 1e9, "bn": 1e9}.get((m.group(2) or "").lower(), 1)
-        out.append((n, m.group(0).strip()) if raw else n)
-    return out
-
-
-def fact_numbers(items):
-    nums = set()
-    for it in items:
-        for n in numbers_in(it.get("statement", "") + " " + it.get("quote", "")):
-            nums |= {n, n / 1e6, n / 1e9}
-    return {round(n, 6) for n in nums}
-
-
 def check_sentence(s, facts_by_id, analysis_by_id, allowed_facts, allowed_analysis, banned, settings):
     """(problems, flags) for one sentence. Problems trigger a rewrite; flags go to review."""
     text, problems, flags = s["text"], [], []
@@ -207,9 +188,9 @@ def words_of(sentences):
     return sum(spoken_words(s["text"]) for s in sentences)
 
 
-def hint_numbers_ok(sentence, linked):
-    """S-04: every number in the visual hint is in the sentence itself or in the facts it is tagged with."""
-    known = fact_numbers(linked) | {round(n, 6) for n in numbers_in(sentence["text"])}
+def hint_numbers_ok(sentence, said):
+    """R-002: every number in the visual hint has been said in this scene, by the end of this sentence (`said` is the scene's narration
+    up to and including it). List numbering ("1. Eliminate") is not a figure."""
     what = (sentence.get("visual") or {}).get("what", "")
-    what = re.sub(r"(^|[;,]\s*)\d{1,2}[.)]\s+", r"\1", what)       # list numbering ("1. Eliminate") is not a figure
-    return all(round(n, 6) in known for n in numbers_in(what))
+    what = re.sub(r"(^|[;,]\s*)\d{1,2}[.)]\s+", r"\1", what)
+    return not rules.r002_unsaid_numbers(what, said)

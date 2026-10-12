@@ -1,26 +1,27 @@
-Write section $n of the script.
+Write scene $n of the script.
 
 The whole plan, for orientation:
 - Thesis: $thesis
 - Promise: $promise
 - Opening event: $hook
-- Sections: $outline
+- Scenes: $outline
 
-This section:
+This scene:
 - Name: $name ($kind)
 - Purpose: $purpose
 - Length: about $words spoken words, which is about $sentences sentences. A figure counts as the words it takes to say it ("2021" is two words).
-$special
+- Shape of the argument: $shape
+$visuals$special
 Facts you may use (id: statement):
 $facts
 
 Analysis you may use (id: statement):
 $analysis
 
-The previous section ended with:
+The previous scene ended with:
 $previous
 
-Write the section as sentences, in order. For each sentence:
+Write the scene as sentences, in order, to the visuals above. For each sentence:
 - text: the sentence exactly as the narrator says it, and nothing else. No notes, no stage directions, nothing in square brackets, no ids.
 - facts and analysis: the ids of every fact and analysis item the sentence relies on. Fact ids (F...) go only in facts, analysis ids (A...) only in analysis. A sentence that states a number, a date or a name must list the fact it comes from.
 - beat: "hook", "promise", "role_question", "next_episode" or "none".
@@ -29,4 +30,8 @@ Write the section as sentences, in order. For each sentence:
   - show: the visual family, one of: statement (a claim in words), number (one figure and what it is compared with), event (a dated action, or a short dated sequence), comparison (two or three things side by side), chart (quantities over time or across categories), process (steps, a path, a gate, a bypass), structure (what sits where and what talks to what), ranking (ranked levels or layers), evidence (the exact words of a named source), slot (a person, place or object).
   - what: one short line naming the data, diagram or document, using only what the facts give. No logos, no footage, no screenshots, no photographs of things, no colours or styling.
 
-When an explanation is ruled out, word it exactly as strongly as the facts do: if a fact names something as a cause, the script may say it is "not the only cause", never that it is "not a cause".
+Rules for the screen:
+- A number may be on screen only after the narrator has said it: every number in a visual's "what" must be spoken in this sentence or an earlier sentence of this scene. If a chart or figure shows more numbers than the narration says, say them or leave them out of "what".
+- The unit follows the claim: a price, a cost, a fine or a bill is spoken and shown as an amount of money with its currency sign and scale ("$$10 billion"), never as a percentage of something. A share of people or a rate is a percentage.
+- The screen adds to the sentence. A sentence whose screen would only repeat it is allowed only for a title, a chapter name, a quotation read aloud, a single large figure or the end card; elsewhere choose a visual that shows what the sentence means (the figure, the dated event, the chain, the comparison).
+- When an explanation is ruled out, word it exactly as strongly as the facts do: if a fact names something as a cause, the script may say it is "not the only cause", never that it is "not a cause".

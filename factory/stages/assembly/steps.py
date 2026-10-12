@@ -45,7 +45,8 @@ def plan(job, ctx, log):
     ch = job.info["channel"]
     vis, sb, voice = load(ctx, "visuals.json"), load(ctx, "storyboard.json"), load(ctx, "voice.json")
     fps = vis["video"]["fps"]
-    kinds = {b["beat"]: b["template"] for b in sb["timeline"]}
+    units = sb.get("clips") or sb["timeline"]                  # the clips Visuals drew (Rev 8); an older storyboard has beats only
+    kinds = {b["beat"]: b["template"] for b in units}
     vdir, edit, at = media(ch, ctx) / "visuals", [], 0
     lead = sponsor = tail = narr = 0
     split = None                                     # frames of narration before the sponsor card
@@ -67,7 +68,7 @@ def plan(job, ctx, log):
             narr += c["frames"]
         edit.append({"beat": c["beat"], "template": c["template"], "role": role, "file": c["file"], "master": c["master"],
                      "bg": c["bg"], "frames": c["frames"], "at_frame": at,
-                     "title": next((b.get("title", "") for b in sb["timeline"] if b["beat"] == c["beat"]), "")})
+                     "title": next((b.get("title", "") for b in units if b["beat"] == c["beat"]), "")})
         at += c["frames"]
     flags = []
     spoken = round(voice["narration"]["seconds"] * fps)

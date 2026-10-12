@@ -86,7 +86,7 @@ class Chart(Family):
             on = i <= hot
             dots.append(self.dot(x, ys(v), 10, self.th.accent if on else self.th.grey, fill=self.th.accent if on else self.th.grey, width=0))
             shown = raw or fmt_tick(v)
-            num = self.text(re.sub(r"[^\d.,\-]", "", shown) or shown, "title", self.th.accent if on and (i == 0 or i == hot) else self.fg, serif=True, weight="medium")
+            num = self.text(re.sub(r"[^\d.,\-]", "", shown) or shown, "title", self.th.accent_text if on and (i == 0 or i == hot) else self.fg, serif=True, weight="medium")
             num.set_stroke(self.th.base, 10, background=True)          # a halo, so a gridline or the marker never cuts a figure
             nums.append(self.place(num, x, ys(v) - 46))
         parts = [FadeIn(VGroup(*grid)), FadeIn(VGroup(*labels))]
@@ -119,7 +119,7 @@ class Chart(Family):
                 col = self.th.accent if i == hot else self.th.grey
                 bar = Rectangle(width=w / U, height=58 / U, stroke_width=0).set_fill(col, opacity=1)
                 self.place(bar, x_bar + 1.5 + w / 2, cy)
-                val = self.place(self.text(raw or fmt_tick(v), "title", self.th.accent if i == hot else self.fg, serif=True, weight="medium"), x_bar + w + 24, cy, "left")
+                val = self.place(self.text(raw or fmt_tick(v), "title", self.th.accent_text if i == hot else self.fg, serif=True, weight="medium"), x_bar + w + 24, cy, "left")
                 self.go(rt, FadeIn(lab), GrowFromEdge(bar, LEFT), FadeIn(val))
             else:
                 val = self.place(self.text(raw or "no value", "caption", self.th.slate), x_bar + 24, cy, "left")
@@ -165,7 +165,7 @@ class Comparison(Family):
             if ic is not None:
                 g.append(self.place(ic, x + 40 + 32, y + 62))
                 tx = x + 40 + 64 + 24
-            g.append(self.place(self.caps(C.fit(self, name, "label", w - (tx - x) - 30, caps=True), "label", self.th.accent if on else self.fg, weight="medium"), tx, y + 62, "left"))
+            g.append(self.place(self.caps(C.fit(self, name, "label", w - (tx - x) - 30, caps=True), "label", self.th.accent_text if on else self.fg, weight="medium"), tx, y + 62, "left"))
             pitch = min(112, (h - 150) / max(1, len(rows)))
             for k, r in enumerate(rows):
                 ry = y + 150 + k * pitch
@@ -213,7 +213,7 @@ class Ranking(Family):
                                     stroke_width=5 if on else 2).set_fill(self.th.surface, opacity=1)
             self.place(card, C.GX + w / 2, y + (pitch - 20) / 2)
             g = [card, C.badge(self, C.GX + 44, y + (pitch - 20) / 2, i + 1, 22, self.th.accent if on else self.th.ink)]
-            g.append(self.place(self.caps(C.fit(self, name, "caption", w - 120, caps=True), "caption", self.th.accent if on else self.fg, weight="semibold"), C.GX + 92, y + 26, "left"))
+            g.append(self.place(self.caps(C.fit(self, name, "caption", w - 120, caps=True), "caption", self.th.accent_text if on else self.fg, weight="semibold"), C.GX + 92, y + 26, "left"))
             if line:
                 g.append(self.place(self.text(C.fit(self, line, "caption", w - 120), "caption", self.th.slate), C.GX + 92, y + (pitch - 20) - 24, "left"))
             self.until(t)
