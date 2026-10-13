@@ -164,4 +164,17 @@ assert any(s["lead_ins"] == ["Ability, architecturally, is a measurement layer",
 inventory.run(job, ctx, log)
 saved = json.loads((ep / "inventory.json").read_text())
 eq(saved["totals"]["headings"], ctx["inventory"]["headings"])
+
+# ---- modeltest: a smaller model on saved sections, compared with the main model's own answer; it never runs during a run
+from factory import modeltest, config as _cfg
+mm = Model([claims_answer(1)])
+import io, contextlib
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    rc = modeltest.main(["small:test", "ep01", "1"])
+eq(rc, 0); has(buf.getvalue(), "small:test: section 1", "quotes found", "Written:")
+rep = next(_cfg.FACTORY_HOME.glob("modeltest-small-test-ep01.md")).read_text()
+has(rep, "# small:test against", "## Section 1", "### small:test")
+eq(_cfg.MODEL, "gemma4:26b")                                                  # the main model's name is put back
+mm.done()
 print("ingest: all tests pass")

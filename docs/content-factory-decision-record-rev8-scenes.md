@@ -95,3 +95,14 @@ Measured from ep03's `ingest.json`: 30,624 s of model time. Claims about 6 h, fi
 **Added context:** the aim is job applications for Google FDE and CE roles, about 20 projects. The script should read as a pre-sales pitch from the FDE angle. In Resolve he adds screen captures from Google Cloud and the ML platform, then packages the video with the design doc, the Git link and the documentation.
 
 **Open question he raised the same day:** whether to skip a parallel solution altogether and use Clips for the animations and tell the story in Resolve. Options and a recommendation were put to him; the build of a design-doc pipeline is on hold until he answers. Nothing is built for this.
+
+## 9. After the 13 October run: kill and approve commands, Python files the facts, a smaller-model test (decided 2026-10-13)
+
+The run (20261013-032026) took 99 minutes for the plan and about 35 minutes for each assign piece, 2 h 49 min for three pieces. Siddarth stopped it and decided: do 1 (Python files the facts under the scenes) and 2 (test a smaller model now, while the HP is free), and add kill, redo and approve commands modelled on Clips.
+
+- **Python files the facts (built).** Each plan scene now names the article headings it covers (`headings`). Python gives every fact and analysis point to the scene that covers its own section, and an analysis point also takes the facts it rests on. Only items whose section no scene covers go to the model, so the `assign-` pieces take no model time. A plan without `headings` (the one in the stopped run) is read as one scene a heading when the counts agree, else by the closest name.
+- **`factory kill [-y]` (built).** Asks first, ends the run's process group (renders and encoders too) and frees the lock; finished pieces are kept, the piece in flight is lost. HP side: `factory-hp kill`.
+- **`factory approve` (built).** Goes on after the scene-list stop (`scenes: approve: true`). Also `factory resume <RUN_ID>` on the Mac.
+- **`factory redo` (not built).** In Clips it redraws clips named in a list file. What it means for the factory (redo a scene, or a clip and what depends on it, with a note from Siddarth) is waiting for his design choice.
+- **Smaller-model test (tool built, not run).** `factory-hp modeltest <model> <epNN> <section>...` asks the smaller model for the claims of ingested sections and compares with the main model's saved answer (time, claim counts, quotes found, numbered facts kept). It writes `~/factory/modeltest-<model>-<ep>.md`. The first test is claims only; Scenes writing needs a plan and is tested after.
+- **Not tested:** the Mac `bin/factory` commands (no zsh here; only read through), the new plan prompt on the real model, the modeltest tool against Ollama.

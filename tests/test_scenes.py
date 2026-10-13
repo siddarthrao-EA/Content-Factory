@@ -25,7 +25,7 @@ def plan_answer(text):
     hooks[1]["facts"] = hooks[1]["facts"] + ["A076", "F999"]                  # an analysis id in facts, and an id that does not exist
     secs = [{"name": s["name"], "chapter": s["name"] if s["n"] != 10 else "What each role must decide", "kind": s["kind"], "purpose": "p",
              "words": {1: 150, 2: 250, 3: 250, 4: 250, 5: 0, 6: 200, 7: 150, 8: 150, 9: 150, 10: 100}[s["n"]],
-             "figures": [], "shape": "data"} for s in old["sections"]]
+             "figures": [], "shape": "data", "headings": []} for s in old["sections"]]
     return {"hooks": hooks, "chosen_hook": "hook_2", "why": "w", "thesis": old["thesis"], "title": "95%. 80%. 28%. Why 'autonomous' AI keeps failing",
             "promise": "Why do systems sold as autonomous keep failing to deliver?", "order_reason": "", "hero_figure": 0, "sections": secs, "sponsor_after": 4}
 
@@ -239,7 +239,51 @@ eq(_s.pieces(ctx_d, "datadomine")[-1], "approve")
 try:
     steps.approve(job, ctx_d, log); raise AssertionError("the stop did not stop")
 except StopRun as e:
-    has(str(e), "scene list is ready", "factory-hp resume test-run")
+    has(str(e), "scene list is ready", "factory approve")
 steps.approve(job, ctx_d, log)                                                  # resumed: it goes on
 _c.settings = _orig; _s.settings = _orig
+
+# ---- Rev 8 speed work: Python files the facts under the scenes (no model call), from each scene's headings
+ing = json.loads((ep / "ingest.json").read_text())
+secs_in_ing = sorted({x["section"] for x in ing["facts"] + ing["analysis"]})
+inv2 = {"scenes": [{"n": n, "title": f"Heading {n}"} for n in range(1, 13)], "figures": [], "hero_candidates": [], "totals": {}}
+mk = lambda name, hs: {"name": name, "chapter": name, "kind": "body", "purpose": "p", "words": 150, "figures": [], "shape": "data", "headings": hs, "facts": [], "analysis": []}
+# the plan's headings are repaired: one that does not exist is dropped, one no scene covers goes to the scene before it
+pl = {"hooks": [], "sponsor_after": 1, "hero_figure": 0, "sections": [mk("A", [1, 2, 99]), mk("B", [4, 5]), mk("C", [7, 8, 9, 10, 11, 12])]}
+notes = []; steps.fix_plan(pl, {}, {}, notes, None, {n for n in range(1, 13)})
+eq([s["headings"] for s in pl["sections"]], [[1, 2, 3], [4, 5, 6], [7, 8, 9, 10, 11, 12]]); has(" ".join(notes), "heading 3 was in no scene", "heading 6 was in no scene")
+eq(steps.section_scenes(pl, inv2["scenes"]), {1: [1], 2: [1], 3: [1], 4: [2], 5: [2], 6: [2], 7: [3], 8: [3], 9: [3], 10: [3], 11: [3], 12: [3]})
+# a plan made before the field existed: one scene a heading when the counts agree, else the closest name
+old_plan = {"sections": [{"name": f"S{i}", "chapter": f"S{i}"} for i in range(1, 13)]}
+eq(steps.section_scenes(old_plan, inv2["scenes"])[5], [5])
+fz = {"scenes": [{"n": 1, "title": "Where trust starts"}, {"n": 2, "title": "The economic theory"}],
+      "x": 0}
+eq(steps.section_scenes({"sections": [{"name": "The economic theory of trust", "chapter": "Economic theory"}, {"name": "Where trust starts, an accepted vulnerability", "chapter": "Trust starts"}, {"name": "zzz", "chapter": "zzz"}]}, fz["scenes"]), {1: [2], 2: [1]})
+# assign: no model call when every section is covered; an analysis point takes the facts it rests on
+(ep / "inventory.json").write_text(json.dumps(inv2))
+ctx_e = context(ep, "test-run-e")
+ctx_e["script_plan"] = {**ctx["script_plan"], "sections": [mk("A", list(range(1, 5))), mk("B", list(range(5, 9))), mk("C", list(range(9, 13)))],
+                         "hooks": []}
+ctx_e["script_plan_flags"] = []; ctx_e["script_chunks"] = [[x["id"] for x in ing["facts"] + ing["analysis"] if x["section"] <= 12]]
+mE = Model([])
+steps.assign(job, ctx_e, log, 1)
+mE.done()
+got = {i for s in ctx_e["script_plan"]["sections"] for i in s["facts"] + s["analysis"]}
+eq(got, {x["id"] for x in ing["facts"] + ing["analysis"] if x["section"] <= 12} | {u for x in ing["analysis"] if x["section"] <= 12 for u in x.get("uses", []) if u[0] in "FA" and u[1:].isdigit()})
+sc = {s["name"]: s for s in ctx_e["script_plan"]["sections"]}
+a_item = next(x for x in ing["analysis"] if x["uses"] and x["section"] <= 4)
+assert a_item["id"] in sc["A"]["analysis"] and all(u in sc["A"]["facts"] + sc["A"]["analysis"] for u in a_item["uses"])
+assert all(i.startswith("F") for i in sc["B"]["facts"]) and sc["B"]["facts"] == sorted(sc["B"]["facts"])
+# a section no scene covers goes to the model, and only those items
+ctx_f = context(ep, "test-run-f")
+ctx_f["script_plan"] = {**ctx["script_plan"], "sections": [mk("A", list(range(1, 4))), mk("B", list(range(4, 12)))], "hooks": []}   # heading 12 is in no scene
+ctx_f["script_plan_flags"] = []
+rest = [x["id"] for x in ing["facts"] + ing["analysis"] if x["section"] == 12]
+ctx_f["script_chunks"] = [[x["id"] for x in ing["facts"] + ing["analysis"] if x["section"] <= 12]]
+mF = Model([lambda text: {"assignments": [{"id": i, "scenes": [2]} for i in rest]}])
+steps.assign(job, ctx_f, log, 1)
+mF.done()
+eq(len(mF.asked), 1); assert all(f"{i}:" in mF.asked[0].split("Items (id: statement):")[1] for i in rest)
+hasnt(mF.asked[0].split("Items (id: statement):")[1], "F001:")
+(ep / "inventory.json").unlink()
 print("scenes: all tests pass")

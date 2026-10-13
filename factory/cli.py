@@ -11,11 +11,18 @@
                                                   (ingest, scenes, metadata, voice, storyboard, visuals or assembly), reusing earlier stages' files
   factory-hp status [--short] [run_id]            what's happening (short = "state|message")
   factory-hp resume <run_id>                      restart a stopped run; finished pieces are skipped
+  factory-hp kill                                 stop the run that is active, and everything it started (finished pieces are kept)
+  factory-hp approve                              go on after a run stopped for your approval (the scene list)
+  factory-hp modeltest <model> <epNN> <section>...  try a smaller model on the claims of ingested sections (never during a run)
 """
+import os
 import re
+import signal
 import subprocess
 import sys
+import time
 from datetime import datetime
+from pathlib import Path
 
 import yaml
 
@@ -151,6 +158,65 @@ def cmd_resume(run_id):
     return 0
 
 
+def _run_pids(run_id, proc=Path("/proc")):
+    """The process ids of the background process of a run: `python -m factory.cli _run <run_id>`. (Not this command's own.)"""
+    out = []
+    for d in proc.iterdir():
+        if not d.name.isdigit() or int(d.name) == os.getpid():
+            continue
+        try:
+            args = (d / "cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if b"factory.cli" in args and b"_run" in args and run_id.encode() in args:
+            out.append(int(d.name))
+    return out
+
+
+def cmd_kill():
+    """Stop the run that is active: its process and everything it started (it runs in its own process group, so one signal reaches the
+    renders and the encoders too). Finished pieces stay saved; the piece in flight is lost. The lock is released when the process ends."""
+    st = state.get_status()
+    if not st or st["state"] not in ("waiting", "running", "paused") or not is_busy():
+        print("NONE No run is active.")
+        return 0
+    run_id = st["run_id"]
+    pids = _run_pids(run_id)
+    if not pids:
+        print(f"FAILED the run's process was not found on the HP (run {run_id}); look with: ps aux | grep factory")
+        return 1
+    for sig, wait_s in ((signal.SIGTERM, 20), (signal.SIGKILL, 10)):
+        for pid in pids:
+            try:
+                os.killpg(os.getpgid(pid), sig)
+            except (ProcessLookupError, PermissionError):
+                pass
+        for _ in range(wait_s):
+            if not is_busy():
+                break
+            time.sleep(1)
+        if not is_busy():
+            break
+    if is_busy():
+        print(f"FAILED the run did not end; the lock is still held (run {run_id})")
+        return 1
+    state.set_status(run_id, "stopped", f"Stopped by factory kill while: {st['message']}. Pieces already finished are kept. "
+                                         f"Go on with: factory resume {run_id}")
+    print(f"KILLED {run_id}")
+    return 0
+
+
+def cmd_approve():
+    """A run that ended at an approval stop (the scene list) goes on. Resuming is the approval."""
+    st = state.get_status()
+    if st and st["state"] == "stopped":
+        ctx = Context(st["run_id"])
+        if ctx.get("scenes_gate_open") and "approve" not in state.done_pieces(st["run_id"]):
+            return cmd_resume(st["run_id"])
+    print("Nothing is waiting for your approval.")
+    return 1
+
+
 def cmd_run(run_id):
     info = state.load_job_info(run_id)
     job = JOBS[info["job"]](run_id, info)
@@ -169,6 +235,13 @@ def main(argv=None):
         return cmd_status(rest)
     if cmd == "resume" and len(rest) == 1:
         return cmd_resume(rest[0])
+    if cmd == "kill" and not rest:
+        return cmd_kill()
+    if cmd == "approve" and not rest:
+        return cmd_approve()
+    if cmd == "modeltest":
+        from . import modeltest
+        return modeltest.main(rest)
     if cmd == "_run" and len(rest) == 1:
         return cmd_run(rest[0])
     print(__doc__)

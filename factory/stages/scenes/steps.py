@@ -34,11 +34,12 @@ PLAN = {"type": "object", "required": ["hooks", "chosen_hook", "why", "thesis", 
         "properties": {"hooks": {"type": "array", "items": HOOK}, "chosen_hook": S, "why": S, "thesis": S, "title": T, "promise": T,
                        "order_reason": S, "hero_figure": {"type": "integer"},
                        "sections": {"type": "array", "items": {"type": "object",
-                                    "required": ["name", "chapter", "kind", "purpose", "words", "figures", "shape"],
+                                    "required": ["name", "chapter", "kind", "purpose", "words", "figures", "shape", "headings"],
                                     "properties": {"name": S, "chapter": T,
                                                    "kind": {"type": "string", "enum": ["hook", "body", "case", "framework", "ending"]},
                                                    "purpose": S, "words": {"type": "integer"}, "figures": {"type": "array", "items": {"type": "integer"}},
-                                                   "shape": {"type": "string", "enum": SHAPES}, "facts": IDS, "analysis": IDS}}},
+                                                   "shape": {"type": "string", "enum": SHAPES}, "headings": {"type": "array", "items": {"type": "integer"}},
+                                                   "facts": IDS, "analysis": IDS}}},
                        "sponsor_after": {"type": "integer"}}}
 VISUAL = {"type": "object", "required": ["kind", "show", "what"],
           "properties": {"kind": {"type": "string", "enum": ["evidence", "tone"]}, "show": {"type": "string", "enum": SHOWS}, "what": S}}
@@ -101,7 +102,7 @@ def _short(text, n=160):
     return t if len(t) <= n else t[:n - 1] + "…"
 
 
-def fix_plan(p, facts, analysis, notes, figures=None):
+def fix_plan(p, facts, analysis, notes, figures=None, headings=None):
     """What Python repairs in a plan before it is checked. `notes` collects what was changed, for the report."""
     fix_strings(p, british)
     # S-02: the sponsor slot is a position, not a section. Remove a section made for it and keep the position.
@@ -138,6 +139,17 @@ def fix_plan(p, facts, analysis, notes, figures=None):
     for s in p["sections"]:
         if s.get("shape") not in SHAPES:
             s["shape"] = "data"
+    # Which headings a scene covers decides which facts it gets (Python does that filing). A heading that does not exist is dropped; a
+    # heading no scene covers goes to the scene of the heading before it.
+    if headings:
+        for s in p["sections"]:
+            s["headings"] = sorted({x for x in s.get("headings", []) if x in headings})
+        for h in sorted(headings):
+            if not any(h in s["headings"] for s in p["sections"]):
+                before = [i for i, s in enumerate(p["sections"]) if s["headings"] and max(s["headings"]) < h]
+                target = p["sections"][before[-1] if before else 0]
+                target["headings"] = sorted(target["headings"] + [h])
+                notes.append(f"heading {h} was in no scene; Python put it in \"{target['name']}\"")
     # Ids that do not exist never reach a section; they are dropped, not sent back for a retry (X-01).
     for group in p["sections"] + p["hooks"]:
         for key, known in (("facts", facts), ("analysis", analysis)):
@@ -174,7 +186,7 @@ def plan(job, ctx, log):
 
     def fix(p):
         notes.clear()
-        fix_plan(p, facts, analysis, notes, figures)
+        fix_plan(p, facts, analysis, notes, figures, {s['n'] for s in inv['scenes']})
 
     def check(p):
         out = []
@@ -240,41 +252,81 @@ def plan(job, ctx, log):
     ctx.data.setdefault("script_sections", {})
 
 
+def section_scenes(p, inv_scenes):
+    """{article section number: [scene numbers (1-based)]}. From each scene's `headings`; a plan without them (made before this field existed) is
+    read as one scene per heading when the counts agree, else each heading goes to the scene whose name is closest to its title."""
+    secs = p["sections"]
+    out = {}
+    if all(s.get("headings") for s in secs):
+        for i, s in enumerate(secs, 1):
+            for h in s["headings"]:
+                out.setdefault(h, []).append(i)
+        return out
+    if len(secs) == len(inv_scenes):
+        return {h["n"]: [i] for i, h in enumerate(inv_scenes, 1)}
+    from difflib import SequenceMatcher
+    for h in inv_scenes:
+        score = lambda s: SequenceMatcher(None, h["title"].lower(), f"{s['name']} {s.get('chapter', '')}".lower()).ratio()
+        best = max(range(len(secs)), key=lambda i: score(secs[i]))
+        if score(secs[best]) >= 0.35:
+            out[h["n"]] = [best + 1]
+    return out
+
+
 def assign(job, ctx, log, k):
-    """Part 2 of the plan: which scenes may use each fact and analysis item. One chunk of items a request. The scenes' facts and analysis
-    lists are filled here; the last chunk also settles what the whole list shows (items left out, scenes with nothing, the order)."""
+    """Part 2 of the plan: which scenes may use each fact and analysis item. Python files every item under the scene (or scenes) that cover its
+    own section, and an analysis point also takes the facts it rests on. Only items whose section no scene covers go to the model, a chunk at a
+    time; usually that is none, and the piece takes no model time. The last chunk also settles what the whole list shows."""
     ch = job.info["channel"]
     ing, p = _ingest(ctx), ctx["script_plan"]
-    items = {x["id"]: x["statement"] for x in ing["facts"] + ing["analysis"]}
+    inv = _inventory(ctx)
+    where = section_scenes(p, inv["scenes"])
+    rows = {x["id"]: x for x in ing["facts"] + ing["analysis"]}
     chunk = ctx["script_chunks"][k - 1]
     n_scenes = len(p["sections"])
-    task = prompt("assign", n=n_scenes,
-                  scenes="\n".join(f"{i}. {s['name']} ({s['kind']}, {s['shape'].replace('_', ' ')}): {_short(s['purpose'], 140)}"
-                                   for i, s in enumerate(p["sections"], 1)),
-                  items="\n".join(f"{i}: {_short(items[i], 200)}" for i in chunk))
 
-    def fix(ans):
-        seen = {}
-        for a in ans["assignments"]:
-            if a["id"] in chunk:
-                seen.setdefault(a["id"], [])
-                seen[a["id"]] += [x for x in a["scenes"] if 1 <= x <= n_scenes and x not in seen[a["id"]]]
-        ans["assignments"] = [{"id": i, "scenes": seen[i]} for i in chunk if i in seen]
+    def put(i, n):
+        lst = p["sections"][n - 1]["facts" if i.startswith("F") else "analysis"]
+        if i not in lst:
+            lst.append(i)
 
-    def check(ans):
-        missing = [i for i in chunk if i not in {a["id"] for a in ans["assignments"]}]
-        return [f"every item must appear once in assignments (scenes may be empty when an item belongs to no scene); missing: {', '.join(missing[:8])}"] if missing else []
+    left = []
+    for i in chunk:
+        scenes = where.get(rows[i]["section"], [])
+        if not scenes:
+            left.append(i)
+        for n in scenes:
+            put(i, n)
+            for u in rows[i].get("uses", []):          # an analysis point comes with the facts and points it rests on
+                if u in rows:
+                    put(u, n)
+    log.info("assign-%02d: Python filed %d of %d items; %d left for the model", k, len(chunk) - len(left), len(chunk), len(left))
+    if left:
+        task = prompt("assign", n=n_scenes,
+                      scenes="\n".join(f"{i}. {s['name']} ({s['kind']}, {s['shape'].replace('_', ' ')}): {_short(s['purpose'], 140)}"
+                                       for i, s in enumerate(p["sections"], 1)),
+                      items="\n".join(f"{i}: {_short(rows[i]['statement'], 200)}" for i in left))
 
-    answer, problems = call(ctx, f"scenes-assign-{k:02d}", task, ASSIGN, log, ch, num_predict=3000, check=check, fix=fix)
-    if answer is None:
-        raise StopRun(f"Assigning facts to scenes failed after 3 attempts (chunk {k}: " + "; ".join(problems[:3]) + "). Nothing was written.")
-    for a in answer["assignments"]:
-        for n in a["scenes"]:
-            lst = p["sections"][n - 1]["facts" if a["id"].startswith("F") else "analysis"]
-            if a["id"] not in lst:
-                lst.append(a["id"])
-    if problems:
-        ctx["script_plan_flags"] = ctx["script_plan_flags"] + [f"Assignment chunk {k}: {x}" for x in problems]
+        def fix(ans):
+            seen = {}
+            for a in ans["assignments"]:
+                if a["id"] in left:
+                    seen.setdefault(a["id"], [])
+                    seen[a["id"]] += [x for x in a["scenes"] if 1 <= x <= n_scenes and x not in seen[a["id"]]]
+            ans["assignments"] = [{"id": i, "scenes": seen[i]} for i in left if i in seen]
+
+        def check(ans):
+            missing = [i for i in left if i not in {a["id"] for a in ans["assignments"]}]
+            return [f"every item must appear once in assignments (scenes may be empty when an item belongs to no scene); missing: {', '.join(missing[:8])}"] if missing else []
+
+        answer, problems = call(ctx, f"scenes-assign-{k:02d}", task, ASSIGN, log, ch, num_predict=3000, check=check, fix=fix)
+        if answer is None:
+            raise StopRun(f"Assigning facts to scenes failed after 3 attempts (chunk {k}: " + "; ".join(problems[:3]) + "). Nothing was written.")
+        for a in answer["assignments"]:
+            for n in a["scenes"]:
+                put(a["id"], n)
+        if problems:
+            ctx["script_plan_flags"] = ctx["script_plan_flags"] + [f"Assignment chunk {k}: {x}" for x in problems]
     if k == len(ctx["script_chunks"]):
         _settle(ctx, ing, p)
     ctx["script_plan"] = p
@@ -521,4 +573,4 @@ def approve(job, ctx, log):
     ctx.save()
     ep = Path(ctx["episode_dir"])
     raise StopRun(f"The scene list is ready for your review: {ep.name}/scenes.txt and script.md (saved to GitHub). "
-                  f"Resume with `factory-hp resume {job.run_id}` to go on to Metadata and Voice.")
+                  f"Type `factory approve` to go on to Metadata and Voice.")

@@ -28,6 +28,7 @@ Plan:
   - kind: hook, body, case, framework or ending.
   - purpose: one line.
   - words: its budget in spoken words (at least 60).
+  - headings: the numbers of the article's headings (the numbered list above) that this scene covers. Every heading must be in at least one scene. Normally a scene covers one heading; list two only when you join two short neighbours.
   - figures: the numbers of the article's figures this scene shows (a figure may appear in two scenes). Where a scene has no figure, its argument has to be shown another way: say which in shape.
   - shape: the form of the argument in this scene, one of: definition (a term and its parts), contrast (two things set against each other), cause_chain (this leads to that leads to that), sequence (events in time), escalation (levels or layers), exception (a rule and where it fails), analogy (one thing explained by another), objection (an objection and its answer), case_story (a case told as events), data (numbers carrying the point).
   Do not list fact ids for the scenes: which facts each scene may use is settled in a second request. (A hook does list the fact ids it uses.)

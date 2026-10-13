@@ -3,6 +3,8 @@
 #   factory start <channel> <file.docx | test> [--replace] [--url=<address of the essay>]
 #   factory start <channel> <epNN> --from=<stage> [--url=<address of the essay>]
 #   factory status
+#   factory kill [-y]    stop the run that is active (asks first); pieces already finished are kept
+#   factory approve      go on after a run stopped for your approval (the scene list)
 set -u
 HP_BIN='~/repos/Content-Factory/bin/factory-hp'
 WATCH_INTERVAL=${FACTORY_WATCH_INTERVAL:-180}   # seconds between status checks
@@ -55,11 +57,45 @@ case ${1:-} in
   status)
     "${SSH[@]}" "$HP_BIN status"
     ;;
+  kill)
+    line=$("${SSH[@]}" "$HP_BIN status --short" 2>/dev/null) || { echo "The HP cannot be reached right now."; exit 1; }
+    st=${line%%|*}
+    if [[ $st != (waiting|running|paused) ]]; then echo "No run is active."; exit 0; fi
+    if [[ ${2:-} != -y ]]; then
+      if [[ ! -t 0 ]]; then echo "Run this in Terminal to confirm, or use: factory kill -y"; exit 1; fi
+      read -r "answer?Stop the run now (${line#*|})? Pieces already finished are kept; the piece in flight is lost. (y/n): " || exit 1
+      [[ $answer == (y|Y|yes) ]] || { echo "Not stopped."; exit 0; }
+    fi
+    out=$("${SSH[@]}" "$HP_BIN kill" 2>&1) || { echo "The run did not end: ${out#FAILED }"; exit 1; }
+    case $out in
+      NONE*)   echo "No run is active." ;;
+      KILLED*) notify "Run stopped" "Stopped by factory kill"; echo "Stopped. Pieces already finished are kept. Go on later with: factory resume ${out#KILLED }" ;;
+      *)       print -r -- "$out" ;;
+    esac
+    ;;
+  approve)
+    out=$("${SSH[@]}" "$HP_BIN approve" 2>&1); rc=$?
+    print -r -- "$out"
+    (( rc == 0 )) || exit $rc
+    run_id=${out##*RUN_ID=}; run_id=${run_id%%[[:space:]]*}
+    mkdir -p "${WATCH_LOG:h}"
+    nohup "$0" _watch "$run_id" </dev/null >>"$WATCH_LOG" 2>&1 &!
+    echo "Approved. Watching $run_id."
+    ;;
+  resume)
+    if (( $# < 2 )); then echo "Usage: factory resume <run_id>"; exit 1; fi
+    out=$("${SSH[@]}" "$HP_BIN resume ${(q)2}" 2>&1); rc=$?
+    print -r -- "$out"
+    (( rc == 0 )) || exit $rc
+    mkdir -p "${WATCH_LOG:h}"
+    nohup "$0" _watch "$2" </dev/null >>"$WATCH_LOG" 2>&1 &!
+    echo "Watching $2."
+    ;;
   _watch)
     watch_run "$2"
     ;;
   *)
-    echo "Usage: factory start <channel> <file.docx | epNN | test> [--replace] [--from=<stage>] [--url=<address>]  |  factory status"
+    echo "Usage: factory start <channel> <file.docx | epNN | test> [--replace] [--from=<stage>] [--url=<address>]  |  factory status  |  factory kill [-y]  |  factory approve  |  factory resume <run_id>"
     exit 1
     ;;
 esac

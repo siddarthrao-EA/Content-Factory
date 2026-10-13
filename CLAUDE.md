@@ -40,5 +40,5 @@ One Substack article in; scenes (script), YouTube metadata, guide narration, sto
 ## Commands
 
 - Start: `factory start datadomine <file.docx>`; rerun from a stage: `factory start datadomine ep01 --from=<stage>`; options `--replace`, `--url=<address>`.
-- Status: `factory status`. Logs: `ssh hp 'tail -50 ~/factory/logs/<RUN_ID>.log'`.
+- Status: `factory status`. Stop the active run: `factory kill` (asks first; `-y` does not; finished pieces are kept). Go on after a stop: `factory resume <RUN_ID>`; after the scene-list stop: `factory approve`. Logs: `ssh hp 'tail -50 ~/factory/logs/<RUN_ID>.log'`.
 - Code reaches the HP by commit and push here, then `git pull` there.

@@ -55,6 +55,37 @@ config.SIMULATE_FILE.write_text(json.dumps({"turbo": False, "temp_c": 50, "free_
 eq(health.turbo_on(), False)
 config.SIMULATE_FILE.unlink()
 
+
+# ---- factory kill and approve (modelled on `clips kill` and `clips approve`)
+import os, subprocess, sys, time
+from factory.runner.lock import is_busy
+from factory.stages.context import Context
+def run_cli(*args):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = cli.main(list(args))
+    return rc, out.getvalue()
+eq(run_cli("kill"), (0, "NONE No run is active.\n"))                            # nothing running: it says so
+eq(run_cli("approve")[0], 1)
+state.save_job_info("kill-test", {"job": "datadomine"}); state.set_status("kill-test", "running", "Working on a piece")
+child = subprocess.Popen([sys.executable, "-c", "from factory.runner.lock import FactoryLock; l = FactoryLock(); l.acquire(); import time; time.sleep(120)",
+                          "-m", "factory.cli", "_run", "kill-test"], start_new_session=True, env={**os.environ, "PYTHONPATH": str(Path(cli.__file__).parent.parent)})
+for _ in range(50):                                                              # the child takes the lock
+    if is_busy():
+        break
+    time.sleep(0.2)
+assert is_busy()
+rc, out = run_cli("kill")
+eq(rc, 0); has(out, "KILLED kill-test")
+assert not is_busy(); assert child.wait(timeout=5) is not None                    # the process and the lock are gone
+st = state.get_status("kill-test"); eq(st["state"], "stopped"); has(st["message"], "Stopped by factory kill while: Working on a piece", "factory resume kill-test")
+# approve: only a run that stopped at the scene-list gate goes on
+ctx = Context("kill-test"); ctx["scenes_gate_open"] = True; ctx.save()
+rc, out = run_cli("approve")
+eq(rc, 0); has(out, "Resuming on the HP"); eq(state.get_status("kill-test")["state"], "waiting")
+state.set_status("kill-test", "stopped", "x"); state.mark_done("kill-test", "approve")     # already approved: nothing waits
+eq(run_cli("approve")[0], 1)
+
 # X-04: no em dash is left in the engine's code or prompts, except the four places that handle the article's own text
 root = Path(cli.__file__).parent
 allowed = {"textfix.py", "stages/ingest/common.py", "stages/scenes/common.py", "stages/storyboard/steps.py", "stages/storyboard/figures.py",
